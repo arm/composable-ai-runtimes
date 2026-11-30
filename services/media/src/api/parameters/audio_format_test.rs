@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-use super::audio_format::{AudioStreamFormat, audio_formats_from_pod, default_integer_from_value};
+use super::audio_format::{
+    AudioStreamFormat, audio_formats_from_object, audio_formats_from_pod,
+    default_integer_from_value,
+};
 use pipewire::spa::param::ParamType;
 use pipewire::spa::param::audio::AudioFormat;
 use pipewire::spa::param::format::{FormatProperties, MediaSubtype, MediaType};
@@ -182,6 +185,49 @@ fn audio_formats_from_pod_preserves_format_without_a_matching_layout() {
         assert_eq!(actual[0].channels, 2);
         assert!(actual[0].channel_layout.is_empty());
     }
+}
+
+#[test]
+fn audio_formats_from_object_returns_empty_when_a_required_property_is_missing() {
+    for missing in [
+        FormatProperties::AudioRate,
+        FormatProperties::AudioChannels,
+        FormatProperties::AudioFormat,
+    ] {
+        let mut object = stereo_format_object(MediaType::Audio, MediaSubtype::Raw);
+        object
+            .properties
+            .retain(|property| property.key != missing.as_raw());
+
+        let actual = audio_formats_from_object(&object);
+
+        assert!(actual.is_empty(), "accepted an object missing {missing:?}");
+    }
+}
+
+#[test]
+fn audio_formats_from_object_assembles_each_decoded_format() {
+    let mut object = stereo_format_object(MediaType::Audio, MediaSubtype::Raw);
+    *property_value(&mut object, FormatProperties::AudioFormat) =
+        Value::Choice(ChoiceValue::Id(Choice(
+            ChoiceFlags::empty(),
+            ChoiceEnum::Enum {
+                default: Id(AudioFormat::F32P.as_raw()),
+                alternatives: vec![Id(AudioFormat::S16LE.as_raw())],
+            },
+        )));
+    let expected =
+        [("F32P", false), ("S16LE", true)].map(|(sample_format, interleaved)| AudioStreamFormat {
+            sample_rate: 48_000,
+            channels: 2,
+            sample_format: sample_format.into(),
+            channel_layout: vec!["FL".into(), "FR".into()],
+            interleaved,
+        });
+
+    let actual = audio_formats_from_object(&object);
+
+    assert_eq!(actual, expected);
 }
 
 fn integer_choice(choice: ChoiceEnum<i32>) -> Value {

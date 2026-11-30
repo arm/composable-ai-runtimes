@@ -41,7 +41,7 @@ pub(crate) fn audio_formats_from_pod(param: &Pod) -> Vec<AudioStreamFormat> {
     audio_formats_from_object(&object)
 }
 
-fn audio_formats_from_object(object: &Object) -> Vec<AudioStreamFormat> {
+pub(super) fn audio_formats_from_object(object: &Object) -> Vec<AudioStreamFormat> {
     let Some(sample_rate) = find_property_value(object, FormatProperties::AudioRate.as_raw())
         .and_then(default_integer_from_value)
     else {
