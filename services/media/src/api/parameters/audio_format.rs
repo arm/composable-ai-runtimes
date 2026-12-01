@@ -74,7 +74,7 @@ pub(super) fn audio_formats_from_object(object: &Object) -> Vec<AudioStreamForma
         .collect()
 }
 
-fn channel_layout_from_object(object: &Object, channels: u32) -> Vec<String> {
+pub(super) fn channel_layout_from_object(object: &Object, channels: u32) -> Vec<String> {
     let Some(Value::ValueArray(ValueArray::Id(positions))) =
         find_property_value(object, FormatProperties::AudioPosition.as_raw())
     else {

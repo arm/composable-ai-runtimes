@@ -3,7 +3,7 @@
 
 use super::audio_format::{
     AudioStreamFormat, audio_formats_from_object, audio_formats_from_pod,
-    default_integer_from_value,
+    channel_layout_from_object, default_integer_from_value,
 };
 use pipewire::spa::param::ParamType;
 use pipewire::spa::param::audio::AudioFormat;
@@ -322,4 +322,79 @@ fn default_integer_from_value_rejects_flags_choice() {
     });
 
     assert_eq!(default_integer_from_value(value), None);
+}
+
+#[test]
+fn channel_layout_from_object_preserves_channel_order() {
+    let mut object = stereo_format_object(MediaType::Audio, MediaSubtype::Raw);
+    *property_value(&mut object, FormatProperties::AudioPosition) =
+        Value::ValueArray(ValueArray::Id(vec![
+            Id(sys::SPA_AUDIO_CHANNEL_FR),
+            Id(sys::SPA_AUDIO_CHANNEL_FL),
+        ]));
+
+    assert_eq!(channel_layout_from_object(&object, 2), ["FR", "FL"]);
+}
+
+#[test]
+fn channel_layout_from_object_returns_empty_when_positions_are_missing() {
+    let mut object = stereo_format_object(MediaType::Audio, MediaSubtype::Raw);
+    object
+        .properties
+        .retain(|property| property.key != FormatProperties::AudioPosition.as_raw());
+
+    assert!(channel_layout_from_object(&object, 2).is_empty());
+}
+
+#[test]
+fn channel_layout_from_object_returns_empty_for_incorrect_position_types() {
+    for positions in [
+        Value::Int(2),
+        Value::ValueArray(ValueArray::Int(vec![1, 2])),
+    ] {
+        let mut object = stereo_format_object(MediaType::Audio, MediaSubtype::Raw);
+        *property_value(&mut object, FormatProperties::AudioPosition) = positions.clone();
+
+        assert!(
+            channel_layout_from_object(&object, 2).is_empty(),
+            "accepted {positions:?}"
+        );
+    }
+}
+
+#[test]
+fn channel_layout_from_object_returns_empty_for_position_count_mismatch() {
+    let object = stereo_format_object(MediaType::Audio, MediaSubtype::Raw);
+
+    for channels in [1, 3] {
+        assert!(
+            channel_layout_from_object(&object, channels).is_empty(),
+            "accepted two positions for {channels} channels"
+        );
+    }
+}
+
+#[test]
+fn channel_layout_from_object_preserves_unknown_channel_positions() {
+    let mut object = stereo_format_object(MediaType::Audio, MediaSubtype::Raw);
+    *property_value(&mut object, FormatProperties::AudioPosition) =
+        Value::ValueArray(ValueArray::Id(vec![
+            Id(sys::SPA_AUDIO_CHANNEL_FL),
+            Id(u32::MAX),
+            Id(sys::SPA_AUDIO_CHANNEL_FR),
+        ]));
+
+    assert_eq!(channel_layout_from_object(&object, 3), ["FL", "UNK", "FR"]);
+}
+
+#[test]
+fn channel_layout_from_object_returns_full_auxiliary_channel_names() {
+    let mut object = stereo_format_object(MediaType::Audio, MediaSubtype::Raw);
+    *property_value(&mut object, FormatProperties::AudioPosition) =
+        Value::ValueArray(ValueArray::Id(vec![
+            Id(sys::SPA_AUDIO_CHANNEL_START_Aux),
+            Id(sys::SPA_AUDIO_CHANNEL_START_Aux + 4095),
+        ]));
+
+    assert_eq!(channel_layout_from_object(&object, 2), ["AUX0", "AUX4095"]);
 }
