@@ -7,13 +7,14 @@ use pyo3::prelude::{Bound, PyResult};
 use pyo3::types::{PyAnyMethods, PyDict, PyModule, PyModuleMethods, PyTuple};
 use pyo3::{Py, PyAny, PyRef, Python, pyclass, pymethods};
 use pyo3_async_runtimes::tokio as tokio_runtime;
-use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
+use pyo3_stub_gen::derive::{gen_methods_from_python, gen_stub_pyclass, gen_stub_pymethods};
+use pyo3_stub_gen::inventory::submit;
 
 use crate::camera::{PyCamera, add_camera_bindings, map_media_error};
 use crate::camera_types::{
     PyStreamConfiguration, PyStreamFormatFilter, add_stream_configuration_bindings,
 };
-use crate::device::{PyDevice, PyDeviceSelector, PyDeviceType};
+use crate::device::{PyDevice, PyDeviceType};
 use crate::device_types::{
     PyAudioFormat, PyDeviceStreamConfiguration, PyDeviceStreamFormat, PyDeviceStreamFormatFilter,
 };
@@ -63,19 +64,28 @@ impl PyMedia {
     }
 
     /// Select a device by ID or type. Type selection returns None when no devices match.
+    /// Supply exactly one of device_id or device_type; otherwise raises TypeError when awaited.
     /// A missing ID raises LookupError; discovery failures raise RuntimeError.
-    #[gen_stub(override_return_type(
-        type_repr = "collections.abc.Awaitable[Device | None]",
-        imports = ("collections.abc",)
-    ))]
+    #[pyo3(signature = (*, device_type=None, device_id=None))]
+    #[gen_stub(skip)]
     fn get_device<'py>(
         &self,
         py: Python<'py>,
-        selector: PyRef<'_, PyDeviceSelector>,
+        device_type: Option<PyDeviceType>,
+        device_id: Option<u64>,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let selector = media::DeviceSelector::from(&*selector);
+        let device_type = device_type.map(Into::into);
         let client = self.inner.clone();
         tokio_runtime::future_into_py(py, async move {
+            let selector = match (device_type, device_id) {
+                (Some(device_type), None) => media::DeviceSelector::Type(device_type),
+                (None, Some(id)) => media::DeviceSelector::Id(id),
+                _ => {
+                    return Err(PyTypeError::new_err(
+                        "get_device() requires exactly one of device_type or device_id",
+                    ));
+                }
+            };
             let device = client.get_device(selector).await.map_err(map_media_error)?;
             Ok(device.map(PyDevice::from))
         })
@@ -167,12 +177,29 @@ impl PyMedia {
     }
 }
 
+submit! {
+    gen_methods_from_python! {
+        r#"
+        import collections.abc
+        from typing import overload
+
+        class PyMedia:
+            @overload
+            def get_device(self, *, device_id: int) -> collections.abc.Awaitable[Device]:
+                """Select by ID. Raises LookupError if absent, or RuntimeError if discovery fails."""
+
+            @overload
+            def get_device(self, *, device_type: DeviceType) -> collections.abc.Awaitable[Device | None]:
+                """Select the first device of this type, or None. Discovery failures raise RuntimeError."""
+        "#
+    }
+}
+
 pub(crate) fn register(parent: &Bound<'_, PyModule>) -> PyResult<()> {
     let module = PyModule::new(parent.py(), "cairn.media")?;
     add_camera_bindings(&module)?;
     add_stream_configuration_bindings(&module)?;
     module.add_class::<PyDeviceType>()?;
-    module.add_class::<PyDeviceSelector>()?;
     module.add_class::<PyDevice>()?;
     module.add_class::<PyAudioFormat>()?;
     module.add_class::<PyDeviceStreamFormat>()?;

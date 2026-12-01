@@ -6,9 +6,7 @@ use std::sync::Arc;
 use cairn::media;
 use pyo3::{Bound, PyAny, PyRef, PyResult, Python, pyclass, pymethods};
 use pyo3_async_runtimes::tokio as tokio_runtime;
-use pyo3_stub_gen::derive::{
-    gen_stub_pyclass, gen_stub_pyclass_complex_enum, gen_stub_pyclass_enum, gen_stub_pymethods,
-};
+use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pyclass_enum, gen_stub_pymethods};
 
 use crate::camera::map_media_error;
 use crate::device_types::{PyDeviceStreamConfiguration, PyDeviceStreamFormatFilter};
@@ -36,23 +34,6 @@ impl From<PyDeviceType> for media::DeviceType {
             PyDeviceType::Camera => Self::Camera,
             PyDeviceType::Microphone => Self::Microphone,
             PyDeviceType::Speaker => Self::Speaker,
-        }
-    }
-}
-
-/// Select a device by ID or type.
-#[gen_stub_pyclass_complex_enum(module = "cairn.media")]
-#[pyclass(skip_from_py_object, module = "cairn", name = "DeviceSelector")]
-pub enum PyDeviceSelector {
-    Id(u64),
-    Type(PyDeviceType),
-}
-
-impl From<&PyDeviceSelector> for media::DeviceSelector {
-    fn from(value: &PyDeviceSelector) -> Self {
-        match value {
-            PyDeviceSelector::Id(id) => Self::Id(*id),
-            PyDeviceSelector::Type(device_type) => Self::Type(device_type.clone().into()),
         }
     }
 }

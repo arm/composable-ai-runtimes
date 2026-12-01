@@ -14,7 +14,6 @@ __all__ = [
     "AudioFormat",
     "Camera",
     "Device",
-    "DeviceSelector",
     "DeviceStreamConfiguration",
     "DeviceStreamFormat",
     "DeviceStreamFormatFilter",
@@ -106,30 +105,6 @@ class Device:
         r"""
         Return supported configurations. None means unfiltered discovery; video filters apply only to cameras.
         """
-
-class DeviceSelector:
-    r"""
-    Select a device by ID or type.
-    """
-    @typing.final
-    class Id(DeviceSelector):
-        __match_args__ = ("_0",)
-        @property
-        def _0(self) -> builtins.int: ...
-        def __new__(cls, _0: builtins.int) -> DeviceSelector.Id: ...
-        def __len__(self) -> builtins.int: ...
-        def __getitem__(self, key: builtins.int, /) -> typing.Any: ...
-    
-    @typing.final
-    class Type(DeviceSelector):
-        __match_args__ = ("_0",)
-        @property
-        def _0(self) -> DeviceType: ...
-        def __new__(cls, _0: DeviceType) -> DeviceSelector.Type: ...
-        def __len__(self) -> builtins.int: ...
-        def __getitem__(self, key: builtins.int, /) -> typing.Any: ...
-    
-    ...
 
 @typing.final
 class DeviceStreamConfiguration:
@@ -239,11 +214,6 @@ class Media:
         r"""
         List devices, optionally filtered by type. Discovery failures raise RuntimeError.
         """
-    def get_device(self, selector: DeviceSelector) -> collections.abc.Awaitable[Device | None]:
-        r"""
-        Select a device by ID or type. Type selection returns None when no devices match.
-        A missing ID raises LookupError; discovery failures raise RuntimeError.
-        """
     def get_stream_configurations(self, camera_id: builtins.int, filter: typing.Optional[StreamFormatFilter] = None) -> builtins.list[StreamConfiguration]:
         r"""
         Discover stream configurations for a camera, optionally filtered by format.
@@ -269,6 +239,16 @@ class Media:
     def list_cameras(self) -> builtins.list[Camera]:
         r"""
         List the cameras currently reported by the media service.
+        """
+    @typing.overload
+    def get_device(self, *, device_id: int) -> collections.abc.Awaitable[Device]:
+        r"""
+        Select by ID. Raises LookupError if absent, or RuntimeError if discovery fails.
+        """
+    @typing.overload
+    def get_device(self, *, device_type: DeviceType) -> collections.abc.Awaitable[Device | None]:
+        r"""
+        Select the first device of this type, or None. Discovery failures raise RuntimeError.
         """
 
 @typing.final

@@ -39,7 +39,7 @@ pyo3_stub_gen::module_doc!(
 pyo3_stub_gen::reexport_module_members!(
     "cairn" from "cairn.media";
     "Camera", "Media", "FrameRate", "Resolution", "StreamConfiguration",
-    "StreamFormat", "StreamFormatFilter", "Device", "DeviceType", "DeviceSelector",
+    "StreamFormat", "StreamFormatFilter", "Device", "DeviceType",
     "AudioFormat", "DeviceStreamFormat", "DeviceStreamFormatFilter", "DeviceStreamConfiguration"
 );
 pyo3_stub_gen::reexport_module_members!(

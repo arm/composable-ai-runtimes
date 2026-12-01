@@ -9,7 +9,7 @@ import multiprocessing
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing.queues import Queue
-from typing import Any
+from typing import Any, TypedDict
 
 import cairn
 import grpc
@@ -18,7 +18,6 @@ from cairn import (
     AudioFormat,
     Camera,
     Device,
-    DeviceSelector,
     DeviceStreamConfiguration,
     DeviceStreamFormat,
     DeviceStreamFormatFilter,
@@ -32,6 +31,11 @@ from cairn import (
 )
 from generated import media_service_pb2 as camera_proto
 from grpc_health.v1 import health_pb2
+
+
+class DeviceSelectionArguments(TypedDict, total=False):
+    device_type: DeviceType | None
+    device_id: int | None
 
 
 class MockMediaService:
@@ -218,6 +222,11 @@ def empty_media_service() -> Generator[tuple[str, "Queue[bytes]"]]:
     yield from mock_media_service("empty")
 
 
+@pytest.fixture
+def unavailable_media_service() -> Generator[tuple[str, "Queue[bytes]"]]:
+    yield from mock_media_service("unavailable-devices")
+
+
 async def camera_from_service(endpoint: str) -> Camera:
     service = await Media.connect(endpoint)
     cameras = service.list_cameras()
@@ -279,25 +288,23 @@ def test_device_types_support_sets_and_dictionary_keys(
 
 
 @pytest.mark.parametrize(
-    "selector, expected_request",
+    "device_type, device_id, expected_request",
     [
-        (DeviceSelector.Id(8), camera_proto.ListDevicesRequest()),
-        (
-            DeviceSelector.Type(DeviceType.Microphone),
-            camera_proto.ListDevicesRequest(device_type=1),
-        ),
+        (None, 8, camera_proto.ListDevicesRequest()),
+        (DeviceType.Microphone, None, camera_proto.ListDevicesRequest(device_type=1)),
     ],
 )
 def test_get_device_selects_by_id_and_type(
     media_service: tuple[str, "Queue[bytes]"],
-    selector: DeviceSelector,
+    device_type: DeviceType | None,
+    device_id: int | None,
     expected_request: camera_proto.ListDevicesRequest,
 ) -> None:
     endpoint, requests = media_service
 
     async def discover() -> None:
         service = await Media.connect(endpoint)
-        device = await service.get_device(selector)
+        device = await service.get_device(device_type=device_type, device_id=device_id)
         assert isinstance(device, Device)
         assert (device.id, device.name, device.device_type) == (
             8, "microphone", DeviceType.Microphone
@@ -315,9 +322,9 @@ def test_device_discovery_handles_no_matching_devices(
     async def discover() -> None:
         service = await Media.connect(media_service[0])
         assert service.list_devices(DeviceType.Microphone) == []
-        assert await service.get_device(DeviceSelector.Type(DeviceType.Microphone)) is None
+        assert await service.get_device(device_type=DeviceType.Microphone) is None
         with pytest.raises(LookupError, match="device 123 was not found"):
-            await service.get_device(DeviceSelector.Id(123))
+            await service.get_device(device_id=123)
 
     asyncio.run(asyncio.wait_for(discover(), timeout=5))
 
@@ -337,16 +344,37 @@ def test_device_discovery_propagates_rpc_errors(
         service = await Media.connect(media_service[0])
         with pytest.raises(RuntimeError, match=message):
             service.list_devices(DeviceType.Microphone)
-        for selector in [DeviceSelector.Id(8), DeviceSelector.Type(DeviceType.Microphone)]:
+        for device_type, device_id in [
+            (None, 8),
+            (DeviceType.Microphone, None),
+        ]:
             with pytest.raises(RuntimeError, match=message):
-                await service.get_device(selector)
+                await service.get_device(device_type=device_type, device_id=device_id)
+
+    asyncio.run(asyncio.wait_for(discover(), timeout=5))
+
+
+@pytest.mark.parametrize("arguments", [
+    pytest.param({}, id="omitted"),
+    pytest.param({"device_type": None, "device_id": None}, id="both-none"),
+    pytest.param({"device_type": DeviceType.Microphone, "device_id": 8}, id="both-matching"),
+    pytest.param({"device_type": DeviceType.Camera, "device_id": 8}, id="both-mismatched"),
+])
+def test_get_device_requires_exactly_one_filter(
+    unavailable_media_service: tuple[str, "Queue[bytes]"],
+    arguments: DeviceSelectionArguments,
+) -> None:
+    async def discover() -> None:
+        service = await Media.connect(unavailable_media_service[0])
+        with pytest.raises(TypeError, match="requires exactly one"):
+            await service.get_device(**arguments)  # type: ignore[call-overload]
 
     asyncio.run(asyncio.wait_for(discover(), timeout=5))
 
 
 def test_device_types_are_exported_from_package() -> None:
     for name in [
-        "Device", "DeviceType", "DeviceSelector", "AudioFormat",
+        "Device", "DeviceType", "AudioFormat",
         "DeviceStreamConfiguration", "DeviceStreamFormat", "DeviceStreamFormatFilter",
     ]:
         assert name in cairn.__all__
@@ -362,7 +390,7 @@ def test_device_configuration_discovery(
 ) -> None:
     async def discover() -> list[DeviceStreamConfiguration]:
         client = await Media.connect(media_service[0])
-        device = await client.get_device(DeviceSelector.Id(device_id))
+        device = await client.get_device(device_id=device_id)
         del client
         return await device.get_stream_configurations()
 
@@ -402,7 +430,7 @@ def test_device_configurations_forward_video_filter(
 
     async def discover() -> None:
         client = await Media.connect(endpoint)
-        device = await client.get_device(DeviceSelector.Id(7))
+        device = await client.get_device(device_id=7)
         requests.get(timeout=1)  # Consume the discovery request.
         await device.get_stream_configurations(filter)
 
@@ -476,7 +504,7 @@ def test_device_configurations_handle_empty_responses(
 ) -> None:
     async def discover() -> None:
         service = await Media.connect(empty_media_service[0])
-        device = await service.get_device(DeviceSelector.Id(7))
+        device = await service.get_device(device_id=7)
         assert await device.get_stream_configurations() == []
 
     asyncio.run(asyncio.wait_for(discover(), timeout=5))
@@ -501,7 +529,7 @@ def test_device_configurations_propagate_errors(
 ) -> None:
     async def discover() -> None:
         service = await Media.connect(media_service[0])
-        device = await service.get_device(DeviceSelector.Id(7))
+        device = await service.get_device(device_id=7)
         with pytest.raises(RuntimeError, match=message):
             await device.get_stream_configurations()
 
