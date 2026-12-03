@@ -31,7 +31,6 @@ behavior. Allow iteration where no compatibility surface has been established.
   and hardware validation; `docs/python-api/`: Python API documentation site.
 - `.github/workflows/`, `.github/actions/`, and `.github/scripts/`: CI,
   publication workflows, and supporting tooling.
-- `.agents/skills/`: Repository-specific PR workflow skill.
 
 The root `compose.yaml` is the Topo deployment entry point for Media and
 Messaging. `services/compose.yaml` combines Media, Messaging, and Perception;
@@ -220,26 +219,19 @@ Before completion:
 
 ## Pull requests
 
-Use `.agents/skills/cairn-pr-workflow/SKILL.md` for branch, commit, and PR work,
-including verification of each checklist item before marking a PR ready.
-
-Preserve PR template headings, checklist wording, links, and comments verbatim.
-Only change checkbox states and fill designated content sections. Do not append
-explanations to checklist items; put relevant explanations in the appropriate
-description section.
-
-Keep each PR to at most 500 changed lines, counting additions and deletions
-against its base branch. Split changes exceeding 500 lines into multiple
-logically cohesive PRs unless the change cannot be logically split.
-
-All checklist items must be completed and checked before a PR is ready for
-initial review.
-
-Use `.github/PULL_REQUEST_TEMPLATE.md` and fill every section with concrete
-impact and validation details. In `Steps to Validate the Change`, include
-concise, change-specific steps a reviewer can use to validate the behavior or
-outcome, or state that no manual validation is needed. Do not include CI test
-or check commands, runs, results, or status summaries anywhere in PR
-descriptions; GitHub checks provide that information.
-Use a conventional-commit title such as `docs:`, `test:`, `fix:`, `feat:`, or
-`chore:` with a lowercase subject.
+- Follow `.github/PULL_REQUEST_TEMPLATE.md`, preserving its headings,
+  checklist wording, links, and comments. Fill designated sections and change
+  checkbox states truthfully; follow the template's review-readiness rules.
+- Keep PRs focused and independently reviewable. Treat 500 changed lines as a
+  guideline, considering generated artifacts and lockfiles separately from
+  handwritten changes. Split unrelated changes, not cohesive work solely to
+  meet a line count.
+- Start `Background, Change and Impact` with the problem, who it affects, and
+  why it matters, then explain the resulting behavior and relevant tradeoffs.
+  Use evidence from the task, ticket, or code; ask if essential motivation is
+  missing rather than inventing it. Write for a reviewer without chat context.
+- Describe changes in declarative present tense, such as "The scanner excludes
+  generated files." Use past tense for historical facts and imperative wording
+  for validation steps when appropriate.
+- Use a conventional-commit title (`docs:`, `test:`, `fix:`, `feat:`, or
+  `chore:`) with a lowercase subject.
