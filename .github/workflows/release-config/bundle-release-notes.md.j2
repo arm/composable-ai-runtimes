@@ -4,10 +4,14 @@ SPDX-License-Identifier: Apache-2.0
 -#}
 
 {% set services = components.items() | rejectattr('0', 'in', ['rust', 'python']) | list %}
+
+# Notes
 {% if notes.strip() %}
 {{ notes.strip("\n") }}
-
 {% endif %}
+
+# Released components
+
 | Component | Version | Downloads and documentation |
 | --- | --- | --- |
 {% for component, version in components.items() %}
@@ -19,9 +23,17 @@ SPDX-License-Identifier: Apache-2.0
 | {{ component | capitalize }} service | {{ version }} | [Docker Hub](https://hub.docker.com/r/{{ registry_namespace }}/arm-cairn-{{ component }}-service/tags) |
 {% endif %}
 {% endfor %}
+
+{% if changelog.strip() %}
+# Changelog
+
+{{ changelog.strip("\n") }}
+
+{% endif %}
+
 {% if services %}
 
-### Container images
+# Container images
 
 ```text
 {% for component, version in services %}
@@ -40,7 +52,7 @@ docker.io/{{ registry_namespace }}/arm-cairn-{{ component }}-service:{{ version 
 
 </details>
 
-### Service contracts
+# Service contracts
 
 For tooling that consumes Cairn service contracts:
 

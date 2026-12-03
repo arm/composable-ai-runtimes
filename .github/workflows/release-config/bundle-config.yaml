@@ -8,14 +8,7 @@ notes: |
   This bundle includes version `0.0.2` of each component. Cairn is in early
   development; APIs and deployment workflows may change between releases.
 
-  ### Changes since 0.0.1
-
-  - Updated certificate bundles, dependencies, and tooling in response to the
-    [eMudhra CA key compromise](https://bugzilla.mozilla.org/show_bug.cgi?id=2083449).
-  - Updated the Python SDK, Perception service, and SDK tooling to Python 3.13.17.
-  - Added built-in health checks to media and messaging images.
-
-  ### Upgrade notes
+  ## Upgrade notes
 
   The Python SDK now requires Python `>=3.13.17,<3.14`. Recreate existing Python
   3.12 environments before upgrading.

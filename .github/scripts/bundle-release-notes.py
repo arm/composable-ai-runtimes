@@ -37,6 +37,7 @@ def release_notes(
     pypi_package_url: str,
     registry_namespace: str,
     *,
+    changelog: str = "",
     service_images: dict[str, str] | None = None,
 ) -> str:
     """Render the selected versions and their registry locations as Markdown."""
@@ -51,6 +52,7 @@ def release_notes(
     return template.render(
         version=bundle["version"],
         notes=bundle.get("notes", ""),
+        changelog=changelog,
         components=bundle["components"],
         cargo_package_url=cargo_package_url,
         pypi_package_url=pypi_package_url,
@@ -63,6 +65,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument(
+        "--changelog",
+        type=Path,
+        help="Markdown changelog file to render below the bundle notes",
+    )
     parser.add_argument(
         "--cargo-package-url",
         default="",
@@ -97,11 +104,19 @@ def main() -> int:
             args.cargo_package_url,
             args.pypi_package_url,
             args.registry_namespace,
+            changelog=args.changelog.read_text(encoding="utf-8") if args.changelog else "",
             service_images=service_images,
         )
         args.output.write_text(notes)
 
-    except (TypeError, ValueError, KeyError, OSError, yaml.YAMLError, TemplateError) as error:
+    except (
+        TypeError,
+        ValueError,
+        KeyError,
+        OSError,
+        yaml.YAMLError,
+        TemplateError,
+    ) as error:
         parser.exit(1, f"Release note generation failed: {error}\n")
     return 0
 

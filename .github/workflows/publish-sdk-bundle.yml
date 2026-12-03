@@ -48,12 +48,12 @@ jobs:
           sudo install -m 0755 oras /usr/local/bin/oras
           oras version
       - name: Validate published component versions
-        run: >-
-          uv run --locked --only-group release --exact .github/scripts/bundle-registry-check.py
-          .github/workflows/release-config/bundle-config.yaml
-          --tag "$GITHUB_REF_NAME"
-          --registry-namespace "$REGISTRY_NAMESPACE"
-          --service-images-output "$RUNNER_TEMP/service-images.json"
+        run: |
+          uv run --locked --only-group release --exact .github/scripts/bundle-registry-check.py \
+            .github/workflows/release-config/bundle-config.yaml \
+            --tag "$GITHUB_REF_NAME" \
+            --registry-namespace "$REGISTRY_NAMESPACE" \
+            --service-images-output "$RUNNER_TEMP/service-images.json"
       - name: Export verified service images
         id: service-images
         run: echo "images=$(cat "$RUNNER_TEMP/service-images.json")" >> "$GITHUB_OUTPUT"
@@ -69,22 +69,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           activate-environment: true
           version-file: ${{ github.workspace }}/pyproject.toml
           checksum: "4bb69cf95ed13f23713bb7bc09f241896ea0c75b7c557e615a20604b82f9c403"
+      - name: Install git-cliff
+        run: |
+          cargo install git-cliff --version 2.14.2 --locked --root "$RUNNER_TEMP/git-cliff"
+          echo "$RUNNER_TEMP/git-cliff/bin" >> "$GITHUB_PATH"
+      - name: Generate component changelogs
+        run: |
+          uv run --locked --only-group release --exact .github/scripts/bundle-changelog.py \
+            .github/workflows/release-config/bundle-config.yaml \
+            --cliff-config .github/workflows/release-config/cliff.toml \
+            --output "$RUNNER_TEMP/CHANGELOG.md"
       - name: Generate release notes
         env:
           SERVICE_IMAGES: ${{ needs.validate-bundle-config.outputs.service-images }}
-        run: >-
-          uv run --locked --only-group release --exact .github/scripts/bundle-release-notes.py
-          .github/workflows/release-config/bundle-config.yaml
-          --output "$RUNNER_TEMP/bundle-notes.md"
-          --cargo-package-url "$CARGO_PACKAGE_URL"
-          --pypi-package-url "$PYPI_PACKAGE_URL"
-          --registry-namespace "$REGISTRY_NAMESPACE"
-          --service-images "$SERVICE_IMAGES"
+        run: |
+          uv run --locked --only-group release --exact .github/scripts/bundle-release-notes.py \
+            .github/workflows/release-config/bundle-config.yaml \
+            --output "$RUNNER_TEMP/bundle-notes.md" \
+            --changelog "$RUNNER_TEMP/CHANGELOG.md" \
+            --cargo-package-url "$CARGO_PACKAGE_URL" \
+            --pypi-package-url "$PYPI_PACKAGE_URL" \
+            --registry-namespace "$REGISTRY_NAMESPACE" \
+            --service-images "$SERVICE_IMAGES"
       - name: Install GH CLI
         run: |
             sudo apt-get update
