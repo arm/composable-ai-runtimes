@@ -6,9 +6,10 @@
 import asyncio
 import inspect
 import multiprocessing
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing.queues import Queue
+from multiprocessing.synchronize import Event
 from typing import Any, TypedDict
 
 import cairn
@@ -39,14 +40,31 @@ class DeviceSelectionArguments(TypedDict, total=False):
 
 
 class MockMediaService:
-    def __init__(self, response_kind: str, requests: Any) -> None:
+    def __init__(
+        self, response_kind: str, requests: Any,
+        discovery_gate: tuple[Event, Event] | None = None,
+    ) -> None:
         self.response_kind = response_kind
         self.requests = requests
+        self.discovery_gate = discovery_gate
+
+    def wait_for_discovery(self, context: grpc.ServicerContext) -> None:
+        if self.discovery_gate is not None:
+            started, release = self.discovery_gate
+            started.set()
+            if not release.wait(timeout=10):
+                context.abort(
+                    grpc.StatusCode.DEADLINE_EXCEEDED,
+                    "Python did not release the pending discovery RPC",
+                )
+            if self.response_kind == "unavailable":
+                context.abort(grpc.StatusCode.UNAVAILABLE, "PipeWire unavailable")
 
     def list_devices(
         self, request: camera_proto.ListDevicesRequest, context: grpc.ServicerContext
     ) -> camera_proto.ListDevicesResponse:
         self.requests.put(request.SerializeToString())
+        self.wait_for_discovery(context)
         if self.response_kind == "unavailable-devices":
             context.abort(grpc.StatusCode.UNAVAILABLE, "PipeWire unavailable")
         if self.response_kind == "unimplemented-devices":
@@ -67,6 +85,7 @@ class MockMediaService:
     def list_cameras(
         self, _request: camera_proto.ListRequest, context: grpc.ServicerContext
     ) -> camera_proto.ListCamerasResponse:
+        self.wait_for_discovery(context)
         cameras = [camera_proto.Camera(id=7, name="front")]
         if self.response_kind == "unavailable-cameras":
             context.abort(grpc.StatusCode.UNAVAILABLE, "PipeWire unavailable")
@@ -77,9 +96,10 @@ class MockMediaService:
     def get_stream_configurations(
         self,
         request: camera_proto.StreamConfigurationRequest,
-        _context: grpc.ServicerContext,
+        context: grpc.ServicerContext,
     ) -> camera_proto.StreamConfigurationResponse:
         self.requests.put(request.SerializeToString())
+        self.wait_for_discovery(context)
         if self.response_kind == "empty":
             return camera_proto.StreamConfigurationResponse()
         if self.response_kind == "missing-format":
@@ -107,6 +127,7 @@ class MockMediaService:
         context: grpc.ServicerContext,
     ) -> camera_proto.DeviceStreamConfigurationResponse:
         self.requests.put(request.SerializeToString())
+        self.wait_for_discovery(context)
         if self.response_kind == "unavailable":
             context.abort(grpc.StatusCode.UNAVAILABLE, "PipeWire unavailable")
         if self.response_kind == "empty":
@@ -130,10 +151,11 @@ class MockMediaService:
 
 
 def run_mock_media_service(
-    response_kind: str, ready: Any, requests: Any, stop: Any
+    response_kind: str, ready: Any, requests: Any, stop: Any,
+    discovery_gate: tuple[Event, Event] | None = None,
 ) -> None:
-    service = MockMediaService(response_kind, requests)
-    executor = ThreadPoolExecutor(max_workers=1)
+    service = MockMediaService(response_kind, requests, discovery_gate)
+    executor = ThreadPoolExecutor(max_workers=2)
     server = grpc.server(executor)
     server.add_generic_rpc_handlers(
         (
@@ -188,14 +210,26 @@ def run_mock_media_service(
     executor.shutdown(wait=True)
 
 
-def mock_media_service(response_kind: str) -> Generator[tuple[str, "Queue[bytes]"]]:
+@pytest.fixture
+def discovery_gate() -> Generator[tuple[Event, Event]]:
+    context = multiprocessing.get_context("spawn")
+    started, release = context.Event(), context.Event()
+    try:
+        yield started, release
+    finally:
+        release.set()
+
+
+def mock_media_service(
+    response_kind: str, discovery_gate: tuple[Event, Event] | None = None,
+) -> Generator[tuple[str, "Queue[bytes]"]]:
     context = multiprocessing.get_context("spawn")
     ready = context.Queue()
     requests = context.Queue()
     stop = context.Event()
     process = context.Process(
         target=run_mock_media_service,
-        args=(response_kind, ready, requests, stop),
+        args=(response_kind, ready, requests, stop, discovery_gate),
     )
     process.start()
 
@@ -203,6 +237,8 @@ def mock_media_service(response_kind: str) -> Generator[tuple[str, "Queue[bytes]
         port = ready.get(timeout=10)
         yield f"http://127.0.0.1:{port}", requests
     finally:
+        if discovery_gate is not None:
+            discovery_gate[1].set()
         stop.set()
         process.join(timeout=10)
         if process.is_alive():
@@ -215,6 +251,13 @@ def media_service(
     request: pytest.FixtureRequest,
 ) -> Generator[tuple[str, "Queue[bytes]"]]:
     yield from mock_media_service(getattr(request, "param", "valid"))
+
+
+@pytest.fixture
+def gated_media_service(
+    request: pytest.FixtureRequest, discovery_gate: tuple[Event, Event],
+) -> Generator[tuple[str, "Queue[bytes]"]]:
+    yield from mock_media_service(getattr(request, "param", "valid"), discovery_gate)
 
 
 @pytest.fixture
@@ -417,6 +460,146 @@ def test_media_device_configuration_discovery(
     configuration = configurations[0]
     assert (configuration.target, configuration.device_id) == ("opaque:52", device_id)
     assert isinstance(configuration.format, format_type)
+
+
+def discover_with_python_progress[T](
+    endpoint: str, discovery_gate: tuple[Event, Event],
+    call: Callable[[Media], T],
+) -> T:
+    started, release = discovery_gate
+
+    async def discover() -> T:
+        client = await Media.connect(endpoint)
+        pending = asyncio.create_task(asyncio.to_thread(call, client))
+        try:
+            # Only Python on the event loop can release the backend's pending RPC.
+            while not started.is_set() and not pending.done():
+                await asyncio.sleep(0.01)
+            assert started.is_set(), "discovery did not reach the backend"
+            release.set()
+            return await pending
+        finally:
+            release.set()
+            await asyncio.gather(pending, return_exceptions=True)
+
+    return asyncio.run(asyncio.wait_for(discover(), timeout=20))
+
+
+def test_list_cameras_allows_python_progress(
+    gated_media_service: tuple[str, "Queue[bytes]"],
+    discovery_gate: tuple[Event, Event],
+) -> None:
+    cameras = discover_with_python_progress(
+        gated_media_service[0], discovery_gate, Media.list_cameras,
+    )
+    assert [camera.id for camera in cameras] == [7]
+
+
+def test_list_devices_allows_python_progress(
+    gated_media_service: tuple[str, "Queue[bytes]"],
+    discovery_gate: tuple[Event, Event],
+) -> None:
+    devices = discover_with_python_progress(
+        gated_media_service[0], discovery_gate,
+        lambda client: client.list_devices(DeviceType.Camera),
+    )
+    assert [device.id for device in devices] == [7]
+
+
+def test_get_stream_configurations_allows_python_progress(
+    gated_media_service: tuple[str, "Queue[bytes]"],
+    discovery_gate: tuple[Event, Event],
+) -> None:
+    filter = StreamFormatFilter(pixel_format="RGB")
+    configurations = discover_with_python_progress(
+        gated_media_service[0], discovery_gate,
+        lambda client: client.get_stream_configurations(7, filter),
+    )
+    assert len(configurations) == 1
+
+
+def test_get_device_stream_configurations_allows_python_progress(
+    gated_media_service: tuple[str, "Queue[bytes]"],
+    discovery_gate: tuple[Event, Event],
+) -> None:
+    filter = DeviceStreamFormatFilter.Video(StreamFormatFilter(pixel_format="RGB"))
+    configurations = discover_with_python_progress(
+        gated_media_service[0], discovery_gate,
+        lambda client: client.get_device_stream_configurations(7, filter),
+    )
+    assert len(configurations) == 1
+
+
+@pytest.mark.parametrize("gated_media_service", ["unavailable"], indirect=True)
+@pytest.mark.parametrize("call", [
+    pytest.param(Media.list_cameras, id="list_cameras"),
+    pytest.param(Media.list_devices, id="list_devices"),
+    pytest.param(
+        lambda client: client.get_stream_configurations(7),
+        id="get_stream_configurations",
+    ),
+    pytest.param(
+        lambda client: client.get_device_stream_configurations(7),
+        id="get_device_stream_configurations",
+    ),
+])
+def test_synchronous_discovery_allows_python_progress_on_backend_error(
+    gated_media_service: tuple[str, "Queue[bytes]"],
+    discovery_gate: tuple[Event, Event],
+    call: Callable[[Media], object],
+) -> None:
+    with pytest.raises(RuntimeError, match="PipeWire unavailable"):
+        discover_with_python_progress(gated_media_service[0], discovery_gate, call)
+
+
+@pytest.mark.parametrize("first_call, first_request", [
+    pytest.param(Media.list_cameras, None, id="list_cameras"),
+    pytest.param(
+        lambda client: client.get_stream_configurations(7),
+        camera_proto.StreamConfigurationRequest(camera_id=7).SerializeToString(),
+        id="get_stream_configurations",
+    ),
+])
+def test_synchronous_discovery_shares_media_client(
+    gated_media_service: tuple[str, "Queue[bytes]"],
+    discovery_gate: tuple[Event, Event],
+    first_call: Callable[[Media], list[Camera] | list[StreamConfiguration]],
+    first_request: bytes | None,
+) -> None:
+    endpoint, requests = gated_media_service
+    started, release = discovery_gate
+
+    async def discover() -> None:
+        client = await Media.connect(endpoint)
+        first = asyncio.create_task(asyncio.to_thread(first_call, client))
+        pending: list[asyncio.Task[object]] = [first]
+        try:
+            while not started.is_set() and not first.done():
+                await asyncio.sleep(0.01)
+            assert started.is_set(), "first discovery did not reach the backend"
+            if first_request is not None:
+                assert requests.get(timeout=1) == first_request
+
+            devices = asyncio.create_task(asyncio.to_thread(client.list_devices))
+            pending.append(devices)
+            # The second RPC must reach the backend while the first is still gated.
+            request = asyncio.create_task(asyncio.to_thread(requests.get, timeout=5))
+            pending.append(request)
+            done, _ = await asyncio.wait([devices, request], return_when=asyncio.FIRST_COMPLETED)
+            if devices in done:
+                await devices  # Surface borrow errors instead of a queue timeout.
+            assert await request == camera_proto.ListDevicesRequest().SerializeToString()
+            assert not first.done()
+
+            release.set()
+            first_result, device_result = await asyncio.gather(first, devices)
+            assert len(first_result) == 1
+            assert [device.id for device in device_result] == [7, 8, 9]
+        finally:
+            release.set()
+            await asyncio.gather(*pending, return_exceptions=True)
+
+    asyncio.run(asyncio.wait_for(discover(), timeout=20))
 
 
 def test_device_configurations_forward_video_filter(

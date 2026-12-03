@@ -40,25 +40,30 @@ impl PyMedia {
         filter: Option<PyRef<'_, PyDeviceStreamFormatFilter>>,
     ) -> PyResult<Vec<PyDeviceStreamConfiguration>> {
         let filter = filter.map(|filter| filter.to_rust(py));
-        tokio_runtime::get_runtime()
-            .block_on(
+        py.detach(|| {
+            tokio_runtime::get_runtime().block_on(
                 self.inner
                     .get_device_stream_configurations(device_id, filter),
             )
-            .map(|values| {
-                values
-                    .into_iter()
-                    .map(PyDeviceStreamConfiguration)
-                    .collect()
-            })
-            .map_err(map_media_error)
+        })
+        .map(|values| {
+            values
+                .into_iter()
+                .map(PyDeviceStreamConfiguration)
+                .collect()
+        })
+        .map_err(map_media_error)
     }
 
     /// List devices, optionally filtered by type. Discovery failures raise RuntimeError.
     #[pyo3(signature = (device_type=None))]
-    fn list_devices(&self, device_type: Option<PyDeviceType>) -> PyResult<Vec<PyDevice>> {
-        tokio_runtime::get_runtime()
-            .block_on(self.inner.list_devices(device_type.map(Into::into)))
+    fn list_devices(
+        &self,
+        py: Python<'_>,
+        device_type: Option<PyDeviceType>,
+    ) -> PyResult<Vec<PyDevice>> {
+        let device_type = device_type.map(Into::into);
+        py.detach(|| tokio_runtime::get_runtime().block_on(self.inner.list_devices(device_type)))
             .map(|devices| devices.into_iter().map(PyDevice::from).collect())
             .map_err(map_media_error)
     }
@@ -94,20 +99,24 @@ impl PyMedia {
     /// Discover stream configurations for a camera, optionally filtered by format.
     #[pyo3(signature = (camera_id, filter=None))]
     fn get_stream_configurations(
-        &mut self,
+        &self,
+        py: Python<'_>,
         camera_id: u64,
         filter: Option<pyo3::PyRef<'_, PyStreamFormatFilter>>,
     ) -> PyResult<Vec<PyStreamConfiguration>> {
         let filter = filter.as_deref().map(media::StreamFormatFilter::from);
-        tokio_runtime::get_runtime()
-            .block_on(self.inner.get_stream_configurations(camera_id, filter))
-            .map(|values| {
-                values
-                    .into_iter()
-                    .map(PyStreamConfiguration::from)
-                    .collect()
-            })
-            .map_err(map_media_error)
+        let mut service = self.inner.clone();
+        py.detach(|| {
+            tokio_runtime::get_runtime()
+                .block_on(service.get_stream_configurations(camera_id, filter))
+        })
+        .map(|values| {
+            values
+                .into_iter()
+                .map(PyStreamConfiguration::from)
+                .collect()
+        })
+        .map_err(map_media_error)
     }
 
     #[new]
@@ -168,9 +177,10 @@ impl PyMedia {
 
     /// List the cameras currently reported by the media service.
     #[pyo3(text_signature = "($self)")]
-    fn list_cameras(&mut self) -> PyResult<Vec<PyCamera>> {
-        let cameras = tokio_runtime::get_runtime()
-            .block_on(self.inner.list_cameras())
+    fn list_cameras(&self, py: Python<'_>) -> PyResult<Vec<PyCamera>> {
+        let mut service = self.inner.clone();
+        let cameras = py
+            .detach(|| tokio_runtime::get_runtime().block_on(service.list_cameras()))
             .map_err(map_media_error)?;
 
         Ok(cameras.into_iter().map(PyCamera::new).collect())
