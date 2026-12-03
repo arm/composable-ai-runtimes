@@ -5,4 +5,5 @@ SPDX-License-Identifier: Apache-2.0
 
 # Skills
 
-Add skills into this directory according to [codex's docs](https://developers.openai.com/codex/skills/).
+This directory contains only the [Cairn PR workflow skill](cairn-pr-workflow/SKILL.md)
+for branch, commit, and pull-request work.

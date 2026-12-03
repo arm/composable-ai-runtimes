@@ -31,7 +31,7 @@ behavior. Allow iteration where no compatibility surface has been established.
   and hardware validation; `docs/python-api/`: Python API documentation site.
 - `.github/workflows/`, `.github/actions/`, and `.github/scripts/`: CI,
   publication workflows, and supporting tooling.
-- `.agents/skills/`: Repository-specific agent workflows.
+- `.agents/skills/`: Repository-specific PR workflow skill.
 
 The root `compose.yaml` is the Topo deployment entry point for Media and
 Messaging. `services/compose.yaml` combines Media, Messaging, and Perception;
@@ -86,15 +86,8 @@ operational constraints, or edge cases before implementation.
 
 - For dependency, build-selection, packaging, third-party asset, or publication
   changes, follow [Licensing and SBOM contributor guide](docs/licensing-guide.md).
-- For CI workflow or smoke-test changes, use the repository's
-  `develop-ci-workflows` skill.
-- For a documentation accuracy audit, use `review-docs`.
-- Update documentation only when explicitly requested by the user. Use
-  `update-docs` for requested branch-wide documentation updates; review, merge,
-  handoff, or completion alone does not require documentation updates.
-
-Skills hold the detailed procedures for these tasks; do not duplicate those
-procedures in this file.
+- Update documentation only when explicitly requested by the user. Review,
+  merge, handoff, or completion alone does not require documentation updates.
 
 ## Writing conventions
 
