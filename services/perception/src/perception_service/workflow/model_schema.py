@@ -23,8 +23,14 @@ from perception_service.workflow.model_validation import (
 )
 
 
-MODEL_SCHEMA_ID = "urn:arm:opk:schema:model-descriptor:v1"
-OPCHAIN_SCHEMA_ID = "urn:arm:opk:schema:opchain-descriptor:v1"
+MODEL_SCHEMA_IDS = (
+    "urn:arm:opk:schema:model-descriptor:v1",
+    "urn:arm:opk:schema:model-descriptor:v2",
+)
+OPCHAIN_SCHEMA_IDS = (
+    "urn:arm:opk:schema:opchain-descriptor:v1",
+    "urn:arm:opk:schema:opchain-descriptor:v2",
+)
 MODEL_SCHEMA_FILE = "model.schema.json"
 OPCHAIN_SCHEMA_FILE = "opchain.schema.json"
 SUPPORTING_SCHEMA_FILES = (
@@ -70,12 +76,16 @@ class JsonSchemaValidator:
 
         model_schema = self._load_root_schema(
             schema_root / MODEL_SCHEMA_FILE,
-            MODEL_SCHEMA_ID,
+            MODEL_SCHEMA_IDS,
         )
         opchain_schema = self._load_root_schema(
             schema_root / OPCHAIN_SCHEMA_FILE,
-            OPCHAIN_SCHEMA_ID,
+            OPCHAIN_SCHEMA_IDS,
         )
+        if (model_schema["$id"], opchain_schema["$id"]) not in zip(
+            MODEL_SCHEMA_IDS, OPCHAIN_SCHEMA_IDS
+        ):
+            raise SchemaConfigurationError("OPK root schema versions do not match")
         registry = self._load_supporting_registry(schema_root)
         model_validator = Draft202012Validator(model_schema, registry=registry)
         opchain_validator = Draft202012Validator(
@@ -86,12 +96,12 @@ class JsonSchemaValidator:
         return self._validators
 
     @classmethod
-    def _load_root_schema(cls, path: Path, expected_id: str) -> Document:
+    def _load_root_schema(cls, path: Path, expected_ids: tuple[str, ...]) -> Document:
         schema_id, schema, _ = cls._load_schema_resource(path)
-        if schema_id != expected_id:
+        if schema_id not in expected_ids:
             raise SchemaConfigurationError(
                 f"OPK root schema has unexpected $id: {path}: "
-                f"expected {expected_id!r}, found {schema_id!r}"
+                f"expected one of {expected_ids!r}, found {schema_id!r}"
             )
         return schema
 
@@ -101,7 +111,7 @@ class JsonSchemaValidator:
         schema_root: Path,
     ) -> SchemaRegistry:
         resources: dict[str, SchemaResource] = {}
-        root_ids = {MODEL_SCHEMA_ID, OPCHAIN_SCHEMA_ID}
+        root_ids = {*MODEL_SCHEMA_IDS, *OPCHAIN_SCHEMA_IDS}
         for relative_path in SUPPORTING_SCHEMA_FILES:
             schema_id, _, resource = cls._load_schema_resource(
                 schema_root / relative_path
