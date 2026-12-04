@@ -41,7 +41,9 @@ pub(crate) mod perception {
 mod client_tests;
 #[cfg(test)]
 mod mock_perception_service;
-#[cfg(test)]
+#[cfg(all(test, feature = "opk-sdk-v1"))]
+mod result_sdk_v1_tests;
+#[cfg(all(test, not(feature = "opk-sdk-v1")))]
 mod result_tests;
 #[cfg(test)]
 mod session_tests;

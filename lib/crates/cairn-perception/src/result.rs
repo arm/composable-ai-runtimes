@@ -3,8 +3,13 @@
 
 //! Cairn-owned Perception result types and decoding.
 
+#[cfg(not(feature = "opk-sdk-v1"))]
+use open_perception_kit::NativePayload;
+#[cfg(not(feature = "opk-sdk-v1"))]
 use open_perception_kit::fb::open_perception_kit::metadata as opk;
-use open_perception_kit::{EntryRef, NativePayload, ProducerIdentityStatus};
+use open_perception_kit::{EntryRef, ProducerIdentityStatus};
+#[cfg(feature = "opk-sdk-v1")]
+use open_perception_kit_v1 as open_perception_kit;
 
 pub use crate::result_model::{
     AudioFrameContext, BitmapData, BoundingBox, BoxDetection, BoxDetections, Classification,
@@ -48,6 +53,7 @@ impl PerceptionResult {
         })?;
         let context = DecodedEnvelopeContext::from_envelope(packet, &envelope);
 
+        #[cfg(not(feature = "opk-sdk-v1"))]
         match envelope.producer_identity() {
             ProducerIdentityStatus::ExactMatch => {}
             ProducerIdentityStatus::Missing => {
@@ -67,9 +73,22 @@ impl PerceptionResult {
             }
         }
 
+        #[cfg(feature = "opk-sdk-v1")]
+        match envelope.producer_identity() {
+            ProducerIdentityStatus::ExactMatch | ProducerIdentityStatus::CompatibleMatch => {}
+            ProducerIdentityStatus::NameMismatch => {
+                return Err(PerceptionResultError::UnexpectedProducer { context });
+            }
+            ProducerIdentityStatus::VersionMismatch => {
+                return Err(PerceptionResultError::UnsupportedProducerVersion { context });
+            }
+        }
+
         // Keep one iterator per known payload type so restoring envelope order advances
         // each type once instead of repeating OPK's linear lookup for every entry.
+        #[cfg(not(feature = "opk-sdk-v1"))]
         let mut payloads = KnownPayloadIterators::new(&envelope);
+        #[cfg(not(feature = "opk-sdk-v1"))]
         let entries = envelope
             .entries()
             .map(|entry| match entry {
@@ -99,6 +118,37 @@ impl PerceptionResult {
                 })),
             })
             .collect::<Result<Vec<_>, _>>()?;
+
+        #[cfg(feature = "opk-sdk-v1")]
+        let entries = envelope
+            .entries()
+            .filter_map(|entry| match entry {
+                EntryRef::Known { .. } => None,
+                EntryRef::External { key, bytes } => {
+                    Some(PerceptionPayload::External(ExternalPayload {
+                        id: key.value(),
+                        bytes: bytes.to_vec(),
+                    }))
+                }
+                EntryRef::Unknown { id, bytes } => {
+                    Some(PerceptionPayload::Unknown(UnknownPayload {
+                        id,
+                        bytes: bytes.to_vec(),
+                    }))
+                }
+                EntryRef::MalformedKnown {
+                    id,
+                    expected_type,
+                    bytes,
+                    error,
+                } => Some(PerceptionPayload::MalformedKnown(MalformedKnownPayload {
+                    id,
+                    expected_type: expected_type.to_owned(),
+                    bytes: bytes.to_vec(),
+                    detail: error.to_string(),
+                })),
+            })
+            .collect();
 
         Ok(Self { entries })
     }
@@ -334,8 +384,10 @@ impl std::fmt::Display for PerceptionResultError {
 
 impl std::error::Error for PerceptionResultError {}
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 const SUPPORTED_PAYLOAD_SCHEMA_MAJOR: u16 = 1;
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 struct KnownPayloadIterators<'a> {
     turn_detections: open_perception_kit::PayloadIter<'a, opk::TurnDetectionsT>,
     voice_activity_detections: open_perception_kit::PayloadIter<'a, opk::VoiceActivityDetectionsT>,
@@ -354,6 +406,7 @@ struct KnownPayloadIterators<'a> {
     track_traces: open_perception_kit::PayloadIter<'a, opk::TrackTracesT>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl<'a> KnownPayloadIterators<'a> {
     fn new(envelope: &'a open_perception_kit::Envelope) -> Self {
         Self {
@@ -386,6 +439,7 @@ impl<'a> KnownPayloadIterators<'a> {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 fn next_typed_payload(
     type_name: &str,
     payloads: &mut KnownPayloadIterators<'_>,
@@ -480,6 +534,7 @@ fn next_typed_payload(
     })
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 fn next_validated_payload<T: NativePayload + Clone>(
     payloads: &mut open_perception_kit::PayloadIter<'_, T>,
     context: &DecodedEnvelopeContext,
@@ -493,6 +548,7 @@ fn next_validated_payload<T: NativePayload + Clone>(
     Ok(payload.clone())
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 fn validate_schema(
     payload_type: &'static str,
     schema_major: u16,

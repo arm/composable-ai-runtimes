@@ -16,6 +16,7 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 extension-module = ["pyo3/extension-module"]
+opk-sdk-v1 = ["cairn/opk-sdk-v1"]
 
 [dependencies]
 cairn = { workspace = true }

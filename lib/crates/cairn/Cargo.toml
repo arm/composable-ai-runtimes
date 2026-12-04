@@ -15,6 +15,9 @@ include = ["src/**", "README.md", "bom.json", "LICENSE", "SBOM-DISCLAIMER.txt", 
 name = "cairn"
 path = "src/lib.rs"
 
+[features]
+opk-sdk-v1 = ["cairn-perception/opk-sdk-v1"]
+
 [dependencies]
 cairn-media = { workspace = true }
 cairn-notification = { workspace = true }

@@ -17,11 +17,15 @@ path = "src/lib.rs"
 name = "generate_perception_proto"
 path = "bin/generate_perception_proto.rs"
 
+[features]
+opk-sdk-v1 = ["dep:open_perception_kit_v1"]
+
 [dependencies]
 tonic-health = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
 cairn-media = { workspace = true }
 open_perception_kit = { workspace = true }
+open_perception_kit_v1 = { workspace = true, optional = true }
 prost = { workspace = true }
 tonic = { workspace = true }
 tonic-prost = { workspace = true }

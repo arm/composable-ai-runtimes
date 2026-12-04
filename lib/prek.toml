@@ -33,6 +33,15 @@ stages = ["pre-push"]
 files = { glob = ["**/*.rs", "**/Cargo.toml"] }
 
 [[repos.hooks]]
+id = "cargo-test-opk-sdk-v1"
+name = "cargo test (OPK SDK 1.0)"
+language = "system"
+entry = "cargo test -p arm-cairn-perception --lib --features opk-sdk-v1"
+pass_filenames = false
+stages = ["pre-push"]
+files = { glob = ["**/*.rs", "**/Cargo.toml"] }
+
+[[repos.hooks]]
 id = "python-stubs-current"
 name = "Python stubs are current"
 language = "system"
