@@ -40,11 +40,15 @@ directories in a checkout.
 
 ## Decision policy
 
-Ask before making an assumption that could affect compatibility, production
-behavior, operations, security, or user expectations. Proceed with small,
-reversible implementation choices that do not change behavior. For a
-production-facing ambiguity, clarify requirements, compatibility expectations,
-operational constraints, or edge cases before implementation.
+Proceed with routine implementation decisions within the user's authorized
+scope, including behavior changes needed to fulfill the request. Follow
+established repository contracts and nearby conventions, and report material
+assumptions.
+
+Ask only when an unresolved choice materially affects compatibility, security,
+production operations, or the requested outcome and cannot be resolved from
+the request or repository evidence. Continue independent work while awaiting
+clarification. Do not request approval again for work already authorized.
 
 ## Repository contracts and boundaries
 
@@ -85,8 +89,8 @@ operational constraints, or edge cases before implementation.
 
 - For dependency, build-selection, packaging, third-party asset, or publication
   changes, follow [Licensing and SBOM contributor guide](docs/licensing-guide.md).
-- Update documentation only when explicitly requested by the user. Review,
-  merge, handoff, or completion alone does not require documentation updates.
+- Update documentation and examples directly affected by an authorized change.
+  Broad documentation rewrites require an explicit request.
 
 ## Writing conventions
 
@@ -95,34 +99,48 @@ comments, user-facing copy, and agent responses.
 
 ## Validation routing
 
-Run existing tests appropriate to the affected area. Add or modify tests only
-when explicitly requested, including for CI workflow changes.
+Run existing tests appropriate to the affected area. Add or modify focused
+tests when needed to verify an authorized change or prevent a regression,
+including for CI workflow changes. Avoid unrelated test cleanup.
 
 Select the validation path relevant to the change; the blocks below are not one
 sequential script. Run commands from the repository root unless a working
 directory is given. For Python bindings changes, use the bindings path instead
 of repeating the Rust SDK checks.
 
-Repository lint:
+Full pre-push checks:
+
+These hooks include tests and generated artifact checks, can modify files, and
+require component dependencies. Inspect the relevant `prek.toml` files before
+selecting this broad check. Avoid repeating component checks already covered by
+a successful run against the same code.
 
 ```bash
 prek validate-config
 prek run --all-files --stage pre-push
 ```
 
-Compose (check the affected entry points):
+Compose: validate every affected entry point, including service-local files.
+For example:
 
 ```bash
-docker compose -f compose.yaml config
-docker compose -f services/compose.yaml config
 docker compose -f services/media/compose.yaml config
 ```
 
-Messaging:
+Messaging service build and startup:
 
 ```bash
 docker compose -f services/compose.yaml build messaging-service
 docker compose -f services/compose.yaml up -d messaging-service
+```
+
+Messaging Rust checks are a separate path; startup is not a prerequisite:
+
+```bash
+cd services/messaging
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features --no-deps
+cargo test --all-targets --all-features
 ```
 
 Media service build and standalone startup (the second command runs in the
@@ -175,6 +193,16 @@ uv build --wheel
 uv run --package arm-cairn python -m pytest -m "not e2e" tests
 ```
 
+For Python binding API changes, also regenerate the type stubs from `lib`:
+
+```bash
+cargo run -p arm-cairn-py --bin stub_gen
+```
+
+Review and include affected `.pyi` files. Verify freshness with the
+`python-stubs-current` hook in `lib/prek.toml`, which regenerates the stubs and
+checks for unstaged changes to the generated stubs.
+
 Python SDK tests require `protoc` and `redis-server`. See `lib/README.md` for
 the Perception end-to-end SDK test path and its ARM64 Docker requirement.
 
@@ -194,7 +222,7 @@ targeted changes and follow nearby code conventions.
 After a non-trivial change, review the complete changed surface:
 
 - remove stale names, unnecessary state, duplicated logic, and misleading
-  comments;
+  comments introduced or directly affected by the change;
 - confirm setup, branches, assertions, artifacts, and side effects support the
   owning component's responsibility;
 - compare nearby implementations and tests for consistent ownership and
@@ -203,7 +231,8 @@ After a non-trivial change, review the complete changed surface:
   documentation references.
 
 Treat clear in-scope issues found during this review as part of the change
-unless fixing them would materially broaden requirements.
+unless fixing them would materially broaden requirements. Avoid unrelated
+cleanup.
 
 For code review, report findings before summaries. Verify language best
 practices, repository standards, compatibility impact, and documentation
@@ -213,9 +242,9 @@ validation entry point, path, or compatibility boundary changes.
 Before completion:
 
 - run proportionate validation, including existing tests appropriate to the affected area;
-- report relevant documentation and test gaps without making unrequested edits;
-- summarize contract and migration impact, or state that there is none;
-- summarize runtime impact, residual risks, and untested paths.
+- report remaining relevant documentation and test gaps;
+- summarize material runtime, compatibility, and migration impacts, residual
+  risks, and validation limitations.
 
 ## Pull requests
 
