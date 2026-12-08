@@ -70,7 +70,17 @@ jobs:
           curl -fsSL -o patchscan "${PATCHSCAN_URL}"
           chmod +x patchscan
 
+          exclusions=(
+            "lib/crates/cairn-media/src/generated"
+            "lib/crates/cairn-perception/src/generated/inference_result"
+            "lib/tests/generated"
+
+            "services/perception/src/perception_service/_proto"
+            "services/perception/src/perception_service/generated/inference_result"
+          )
+
           ./patchscan 'HEAD^!' \
             --detect.project.name "${BLACKDUCK_PROJECT_NAME}" \
             --detect.project.version.name "${BLACKDUCK_PROJECT_VERSION}" \
-            --detect.excluded.directories "lib/crates/cairn-media/src/generated,lib/tests/generated,services/perception/src/perception_service/_proto"
+            --detect.excluded.directories \
+              "$(IFS=,; printf '%s' "${exclusions[*]}")"
