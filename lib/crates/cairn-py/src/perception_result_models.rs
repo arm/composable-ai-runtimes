@@ -4,6 +4,8 @@
 use cairn::perception::result as model;
 use pyo3::types::{PyBytes, PyModule, PyModuleMethods};
 use pyo3::{Bound, Py, PyResult, Python, pyclass, pymethods};
+#[cfg(feature = "opk-sdk-v1")]
+use pyo3_stub_gen::derive::gen_stub_pyclass_complex_enum;
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
 /// Metadata shared by result objects.
@@ -168,7 +170,69 @@ impl From<model::LayerInfo> for PyLayerInfo {
     }
 }
 
+#[cfg(feature = "opk-sdk-v1")]
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "ImageSpace"
+)]
+#[derive(Clone)]
+pub(super) struct PyImageSpace {
+    frame_id: u64,
+    width: u32,
+    height: u32,
+    origin_x: f64,
+    origin_y: f64,
+    extent_width: f64,
+    extent_height: f64,
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+impl From<model::ImageSpace> for PyImageSpace {
+    fn from(value: model::ImageSpace) -> Self {
+        Self {
+            frame_id: value.frame_id,
+            width: value.width,
+            height: value.height,
+            origin_x: value.origin_x,
+            origin_y: value.origin_y,
+            extent_width: value.extent_width,
+            extent_height: value.extent_height,
+        }
+    }
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+#[gen_stub_pyclass_complex_enum]
+#[pyclass(
+    frozen,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "CoordinateUnits"
+)]
+#[derive(Clone)]
+pub(super) enum PyCoordinateUnits {
+    Pixels {},
+    Normalized {},
+    Unknown { value: u8 },
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+impl From<model::CoordinateUnits> for PyCoordinateUnits {
+    fn from(value: model::CoordinateUnits) -> Self {
+        match value {
+            model::CoordinateUnits::Pixels => Self::Pixels {},
+            model::CoordinateUnits::Normalized => Self::Normalized {},
+            model::CoordinateUnits::Unknown(value) => Self::Unknown { value },
+        }
+    }
+}
+
 /// Axis-aligned bounding box.
+#[cfg(not(feature = "opk-sdk-v1"))]
 #[gen_stub_pyclass]
 #[pyclass(
     frozen,
@@ -189,6 +253,26 @@ pub(super) struct PyBoundingBox {
     height: f32,
 }
 
+#[cfg(feature = "opk-sdk-v1")]
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "BoundingBox"
+)]
+#[derive(Clone)]
+pub(super) struct PyBoundingBox {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    space: Option<PyImageSpace>,
+    units: PyCoordinateUnits,
+}
+
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::BoundingBox> for PyBoundingBox {
     fn from(value: model::BoundingBox) -> Self {
         let model::BoundingBox {
@@ -204,6 +288,20 @@ impl From<model::BoundingBox> for PyBoundingBox {
             y,
             width,
             height,
+        }
+    }
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+impl From<model::BoundingBox> for PyBoundingBox {
+    fn from(value: model::BoundingBox) -> Self {
+        Self {
+            x: value.x,
+            y: value.y,
+            width: value.width,
+            height: value.height,
+            space: value.space.map(Into::into),
+            units: value.units.into(),
         }
     }
 }
@@ -1426,6 +1524,10 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyObjectMetadata>()?;
     module.add_class::<PyProducerInfo>()?;
     module.add_class::<PyLayerInfo>()?;
+    #[cfg(feature = "opk-sdk-v1")]
+    module.add_class::<PyImageSpace>()?;
+    #[cfg(feature = "opk-sdk-v1")]
+    module.add_class::<PyCoordinateUnits>()?;
     module.add_class::<PyBoundingBox>()?;
     module.add_class::<PyPoint2d>()?;
     module.add_class::<PyBitmapData>()?;
