@@ -26,6 +26,7 @@ tokio = { workspace = true, features = ["time"] }
 cairn-media = { workspace = true }
 open_perception_kit = { workspace = true }
 open_perception_kit_v1 = { workspace = true, optional = true }
+flatbuffers = { workspace = true }
 prost = { workspace = true }
 tonic = { workspace = true }
 tonic-prost = { workspace = true }

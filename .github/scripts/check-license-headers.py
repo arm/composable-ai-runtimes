@@ -67,7 +67,7 @@ HASH_COMMENT_SUFFIXES = frozenset(
 HASH_COMMENT_NAMES = frozenset(
     {".dockerignore", ".gitattributes", ".gitignore", "CODEOWNERS", "Dockerfile"}
 )
-SLASH_COMMENT_SUFFIXES = frozenset({".go", ".proto", ".rs"})
+SLASH_COMMENT_SUFFIXES = frozenset({".fbs", ".go", ".proto", ".rs"})
 
 
 class HeaderStyle(Enum):

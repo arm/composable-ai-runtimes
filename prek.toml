@@ -22,6 +22,8 @@ exclude = '''(?x)^(
 id = "end-of-file-fixer"
 types = ["text"]
 exclude = '''(?x)^(
+  lib/crates/cairn-perception/src/generated/inference_result/|
+  services/perception/src/perception_service/generated/|
   lib/Cargo\.lock|
   lib/python/cairn/.*\.pyi|
   services/media/Cargo\.lock

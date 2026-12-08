@@ -10,6 +10,9 @@ pub mod output;
 /// Perception result payload decoding.
 pub mod result;
 mod result_model;
+// Compile the shared contract now; the transport client will consume it later.
+#[allow(dead_code, unused_imports)]
+mod perception_inference_result;
 mod session;
 mod source_configuration;
 mod validation_result;

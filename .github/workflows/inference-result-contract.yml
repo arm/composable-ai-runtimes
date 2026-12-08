@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+name: Perception inference result bindings freshness
+
+on:
+  merge_group:
+    types: [checks_requested]
+  pull_request:
+    paths:
+      - services/perception/schemas/perception_inference_result.fbs
+      - services/perception/scripts/generate_perception_inference_result.py
+      - services/perception/src/perception_service/generated/**
+      - lib/crates/cairn-perception/src/generated/inference_result/**
+      - .github/scripts/build-flatc.sh
+      - .github/workflows/inference-result-contract.yml
+  push:
+    branches: [main]
+    paths:
+      - services/perception/schemas/perception_inference_result.fbs
+      - services/perception/scripts/generate_perception_inference_result.py
+      - services/perception/src/perception_service/generated/**
+      - lib/crates/cairn-perception/src/generated/inference_result/**
+      - .github/scripts/build-flatc.sh
+      - .github/workflows/inference-result-contract.yml
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check generated bindings and BFBS
+    if: vars.INTERNAL_REPO == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: >-
+        inference-result-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install compiler build tools
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y cmake g++ curl
+
+      - name: Build pinned FlatBuffers compiler
+        run: |
+          bash .github/scripts/build-flatc.sh "$RUNNER_TEMP/flatc"
+          echo "$RUNNER_TEMP/flatc/build" >> "$GITHUB_PATH"
+
+      - name: Check generated inference result contract
+        run: >-
+          python3
+          services/perception/scripts/generate_perception_inference_result.py
+          --check

@@ -5,3 +5,5 @@ lib/crates/cairn/bom.json linguist-generated
 lib/crates/cairn-media/bom.json linguist-generated
 lib/crates/cairn-notification/bom.json linguist-generated
 lib/crates/cairn-perception/bom.json linguist-generated
+lib/crates/cairn-perception/src/generated/inference_result/** linguist-generated=true
+services/perception/src/perception_service/generated/** linguist-generated=true
