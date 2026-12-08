@@ -60,6 +60,12 @@ jobs:
       - name: Run Python bindings integration tests
         run: uv run --package arm-cairn python -m pytest -m "not e2e" tests
 
+      - name: Run SDK 1.0 Python decoder tests
+        run: >-
+          uv run --frozen --package arm-cairn --reinstall-package arm-cairn
+          --config-settings-package 'arm-cairn:maturin.build-args=--features opk-sdk-v1'
+          python -m pytest --opk-sdk-v1 tests/test_perception_result_sdk_v1.py
+
   required:
     name: CI / Python Bindings Integration Tests
     if: always() && vars.INTERNAL_REPO == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
