@@ -9,10 +9,10 @@ use open_perception_kit::{EntryRef, NativePayload, ProducerIdentityStatus};
 use open_perception_kit_v1 as open_perception_kit;
 
 #[cfg(feature = "opk-sdk-v1")]
-pub use crate::result_model::CoordinateUnits;
+pub use crate::model_result::CoordinateUnits;
 #[cfg(feature = "opk-sdk-v1")]
-pub use crate::result_model::ImageSpace;
-pub use crate::result_model::{
+pub use crate::model_result::ImageSpace;
+pub use crate::model_result::{
     AudioFrameContext, BitmapData, BoundingBox, BoxDetection, BoxDetections, Classification,
     ClassificationCandidate, Classifications, FrameContext, InstanceSegmentationMask,
     InstanceSegmentationMasks, LayerInfo, ObjectEmbedding, ObjectEmbeddings, ObjectMetadata,

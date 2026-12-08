@@ -5,11 +5,15 @@
 //! Client types for querying the Cairn Perception service.
 
 mod client;
+mod model_result;
+#[cfg(not(feature = "opk-sdk-v1"))]
+mod model_result_types_v0;
+#[cfg(feature = "opk-sdk-v1")]
+mod model_result_types_v1;
 /// Debug output configuration.
 pub mod output;
 /// Perception result payload decoding.
 pub mod result;
-mod result_model;
 // Compile the shared contract now; the transport client will consume it later.
 #[allow(dead_code, unused_imports)]
 mod perception_inference_result;

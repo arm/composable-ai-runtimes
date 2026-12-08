@@ -1,0 +1,110 @@
+// SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+// SPDX-License-Identifier: Apache-2.0
+
+use open_perception_kit_v1::fb::open_perception_kit::metadata as opk;
+
+use crate::model_result::{ObjectMetadata, ProducerInfo};
+
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct LayerInfo {
+    pub engine: Option<String>,
+    pub model: Option<String>,
+    pub tags: Option<String>,
+    pub infer_element_id: Option<String>,
+    pub label_family: Option<String>,
+    pub compositing_mode: Option<String>,
+    pub producer: Option<ProducerInfo>,
+}
+
+impl From<opk::LayerInfoT> for LayerInfo {
+    fn from(value: opk::LayerInfoT) -> Self {
+        Self {
+            engine: value.engine,
+            model: value.model,
+            tags: value.tags,
+            infer_element_id: value.infer_element_id,
+            label_family: value.label_family,
+            compositing_mode: value.compositing_mode,
+            producer: value.producer.map(|nested| (*nested).into()),
+        }
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct ImageSpace {
+    pub frame_id: u64,
+    pub width: u32,
+    pub height: u32,
+    pub origin_x: f64,
+    pub origin_y: f64,
+    pub extent_width: f64,
+    pub extent_height: f64,
+}
+
+impl From<opk::ImageSpaceT> for ImageSpace {
+    fn from(value: opk::ImageSpaceT) -> Self {
+        Self {
+            frame_id: value.frame_id,
+            width: value.width,
+            height: value.height,
+            origin_x: value.origin_x,
+            origin_y: value.origin_y,
+            extent_width: value.extent_width,
+            extent_height: value.extent_height,
+        }
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoordinateUnits {
+    Pixels,
+    Normalized,
+    Unknown(u8),
+}
+
+impl From<opk::CoordinateUnits> for CoordinateUnits {
+    fn from(value: opk::CoordinateUnits) -> Self {
+        match value {
+            opk::CoordinateUnits::Pixels => Self::Pixels,
+            opk::CoordinateUnits::Normalized => Self::Normalized,
+            _ => Self::Unknown(value.0),
+        }
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct BoundingBox {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub space: Option<ImageSpace>,
+    pub units: CoordinateUnits,
+}
+
+impl From<opk::BoundingBoxT> for BoundingBox {
+    fn from(value: opk::BoundingBoxT) -> Self {
+        Self {
+            x: value.x,
+            y: value.y,
+            width: value.width,
+            height: value.height,
+            space: value.space.map(|nested| (*nested).into()),
+            units: value.units.into(),
+        }
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct BoxDetection {
+    pub object: Option<ObjectMetadata>,
+    pub bounding_box: Option<BoundingBox>,
+    pub confidence: f32,
+    pub class_id: Option<u32>,
+    pub text: Option<String>,
+}
