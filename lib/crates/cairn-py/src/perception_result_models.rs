@@ -77,6 +77,7 @@ impl From<model::ProducerInfo> for PyProducerInfo {
 }
 
 /// Metadata describing the layer that produced a result.
+#[cfg(not(feature = "opk-sdk-v1"))]
 #[gen_stub_pyclass]
 #[pyclass(
     frozen,
@@ -105,6 +106,27 @@ pub(super) struct PyLayerInfo {
     producer: Option<PyProducerInfo>,
 }
 
+#[cfg(feature = "opk-sdk-v1")]
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "LayerInfo"
+)]
+#[derive(Clone)]
+pub(super) struct PyLayerInfo {
+    engine: Option<String>,
+    model: Option<String>,
+    tags: Option<String>,
+    infer_element_id: Option<String>,
+    label_family: Option<String>,
+    compositing_mode: Option<String>,
+    producer: Option<PyProducerInfo>,
+}
+
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::LayerInfo> for PyLayerInfo {
     fn from(value: model::LayerInfo) -> Self {
         let model::LayerInfo {
@@ -127,6 +149,21 @@ impl From<model::LayerInfo> for PyLayerInfo {
             content_type,
             compositing_mode,
             producer: producer.map(Into::into),
+        }
+    }
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+impl From<model::LayerInfo> for PyLayerInfo {
+    fn from(value: model::LayerInfo) -> Self {
+        Self {
+            engine: value.engine,
+            model: value.model,
+            tags: value.tags,
+            infer_element_id: value.infer_element_id,
+            label_family: value.label_family,
+            compositing_mode: value.compositing_mode,
+            producer: value.producer.map(Into::into),
         }
     }
 }
@@ -159,6 +196,7 @@ impl From<model::BoundingBox> for PyBoundingBox {
             y,
             width,
             height,
+            ..
         } = value;
 
         Self {
@@ -264,6 +302,7 @@ impl PyBitmapData {
 }
 
 /// One detected object.
+#[cfg(not(feature = "opk-sdk-v1"))]
 #[gen_stub_pyclass]
 #[pyclass(
     frozen,
@@ -283,6 +322,24 @@ pub(super) struct PyBoxDetection {
     /// Numeric class identifier.
     class_id: i32,
     /// Human-readable class label.
+    text: Option<String>,
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "BoxDetection"
+)]
+#[derive(Clone)]
+pub(super) struct PyBoxDetection {
+    object: Option<PyObjectMetadata>,
+    bounding_box: Option<PyBoundingBox>,
+    confidence: f32,
+    class_id: Option<u32>,
     text: Option<String>,
 }
 

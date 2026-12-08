@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use open_perception_kit::fb::open_perception_kit::metadata as opk;
+#[cfg(feature = "opk-sdk-v1")]
+use open_perception_kit_v1 as open_perception_kit;
 
 /// Metadata shared by result objects.
 #[allow(missing_docs)]
@@ -42,6 +44,7 @@ impl From<opk::ProducerInfoT> for ProducerInfo {
 }
 
 /// Metadata describing the layer that produced a result.
+#[cfg(not(feature = "opk-sdk-v1"))]
 #[allow(missing_docs)]
 #[derive(Debug)]
 pub struct LayerInfo {
@@ -55,6 +58,20 @@ pub struct LayerInfo {
     pub producer: Option<ProducerInfo>,
 }
 
+#[cfg(feature = "opk-sdk-v1")]
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct LayerInfo {
+    pub engine: Option<String>,
+    pub model: Option<String>,
+    pub tags: Option<String>,
+    pub infer_element_id: Option<String>,
+    pub label_family: Option<String>,
+    pub compositing_mode: Option<String>,
+    pub producer: Option<ProducerInfo>,
+}
+
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::LayerInfoT> for LayerInfo {
     fn from(value: opk::LayerInfoT) -> Self {
         Self {
@@ -70,7 +87,71 @@ impl From<opk::LayerInfoT> for LayerInfo {
     }
 }
 
+#[cfg(feature = "opk-sdk-v1")]
+impl From<opk::LayerInfoT> for LayerInfo {
+    fn from(value: opk::LayerInfoT) -> Self {
+        Self {
+            engine: value.engine,
+            model: value.model,
+            tags: value.tags,
+            infer_element_id: value.infer_element_id,
+            label_family: value.label_family,
+            compositing_mode: value.compositing_mode,
+            producer: value.producer.map(|nested| (*nested).into()),
+        }
+    }
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct ImageSpace {
+    pub frame_id: u64,
+    pub width: u32,
+    pub height: u32,
+    pub origin_x: f64,
+    pub origin_y: f64,
+    pub extent_width: f64,
+    pub extent_height: f64,
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+impl From<opk::ImageSpaceT> for ImageSpace {
+    fn from(value: opk::ImageSpaceT) -> Self {
+        Self {
+            frame_id: value.frame_id,
+            width: value.width,
+            height: value.height,
+            origin_x: value.origin_x,
+            origin_y: value.origin_y,
+            extent_width: value.extent_width,
+            extent_height: value.extent_height,
+        }
+    }
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+#[allow(missing_docs)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoordinateUnits {
+    Pixels,
+    Normalized,
+    Unknown(u8),
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+impl From<opk::CoordinateUnits> for CoordinateUnits {
+    fn from(value: opk::CoordinateUnits) -> Self {
+        match value {
+            opk::CoordinateUnits::Pixels => Self::Pixels,
+            opk::CoordinateUnits::Normalized => Self::Normalized,
+            _ => Self::Unknown(value.0),
+        }
+    }
+}
+
 /// Axis-aligned bounding box.
+#[cfg(not(feature = "opk-sdk-v1"))]
 #[allow(missing_docs)]
 #[derive(Debug)]
 pub struct BoundingBox {
@@ -80,6 +161,19 @@ pub struct BoundingBox {
     pub height: f32,
 }
 
+#[cfg(feature = "opk-sdk-v1")]
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct BoundingBox {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub space: Option<ImageSpace>,
+    pub units: CoordinateUnits,
+}
+
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::BoundingBoxT> for BoundingBox {
     fn from(value: opk::BoundingBoxT) -> Self {
         Self {
@@ -87,6 +181,20 @@ impl From<opk::BoundingBoxT> for BoundingBox {
             y: value.y,
             width: value.width,
             height: value.height,
+        }
+    }
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+impl From<opk::BoundingBoxT> for BoundingBox {
+    fn from(value: opk::BoundingBoxT) -> Self {
+        Self {
+            x: value.x,
+            y: value.y,
+            width: value.width,
+            height: value.height,
+            space: value.space.map(|nested| (*nested).into()),
+            units: value.units.into(),
         }
     }
 }
@@ -99,6 +207,7 @@ pub struct Point2d {
     pub y: f32,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::Point2fT> for Point2d {
     fn from(value: opk::Point2fT) -> Self {
         Self {
@@ -118,6 +227,7 @@ pub struct BitmapData {
     pub pixels: Option<Vec<u8>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::BitmapDataT> for BitmapData {
     fn from(value: opk::BitmapDataT) -> Self {
         Self {
@@ -130,6 +240,7 @@ impl From<opk::BitmapDataT> for BitmapData {
 }
 
 /// One detected object.
+#[cfg(not(feature = "opk-sdk-v1"))]
 #[allow(missing_docs)]
 #[derive(Debug)]
 pub struct BoxDetection {
@@ -137,6 +248,17 @@ pub struct BoxDetection {
     pub bounding_box: Option<BoundingBox>,
     pub confidence: f32,
     pub class_id: i32,
+    pub text: Option<String>,
+}
+
+#[cfg(feature = "opk-sdk-v1")]
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct BoxDetection {
+    pub object: Option<ObjectMetadata>,
+    pub bounding_box: Option<BoundingBox>,
+    pub confidence: f32,
+    pub class_id: Option<u32>,
     pub text: Option<String>,
 }
 
@@ -188,6 +310,7 @@ pub struct ClassificationCandidate {
     pub height: f32,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::ClassificationCandidateT> for ClassificationCandidate {
     fn from(value: opk::ClassificationCandidateT) -> Self {
         Self {
@@ -210,6 +333,7 @@ pub struct Classification {
     pub candidates: Option<Vec<ClassificationCandidate>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::ClassificationT> for Classification {
     fn from(value: opk::ClassificationT) -> Self {
         Self {
@@ -230,6 +354,7 @@ pub struct PersonPresence {
     pub no_confidence: f32,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::PersonPresenceT> for PersonPresence {
     fn from(value: opk::PersonPresenceT) -> Self {
         Self {
@@ -251,6 +376,7 @@ pub struct Classifications {
     pub person_presence: Option<Vec<PersonPresence>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::ClassificationsT> for Classifications {
     fn from(value: opk::ClassificationsT) -> Self {
         Self {
@@ -284,6 +410,7 @@ pub struct VideoFrameContext {
     pub letterbox_bottom: u64,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::VideoFrameContextT> for VideoFrameContext {
     fn from(value: opk::VideoFrameContextT) -> Self {
         Self {
@@ -314,6 +441,7 @@ pub struct AudioFrameContext {
     pub cut_right_sample_count: u64,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::AudioFrameContextT> for AudioFrameContext {
     fn from(value: opk::AudioFrameContextT) -> Self {
         Self {
@@ -338,6 +466,7 @@ pub struct FrameContext {
     pub audio: Option<AudioFrameContext>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::FrameContextT> for FrameContext {
     fn from(value: opk::FrameContextT) -> Self {
         Self {
@@ -358,6 +487,7 @@ pub struct ObjectEmbedding {
     pub values: Option<Vec<f32>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::ObjectEmbeddingT> for ObjectEmbedding {
     fn from(value: opk::ObjectEmbeddingT) -> Self {
         Self {
@@ -377,6 +507,7 @@ pub struct ObjectEmbeddings {
     pub embeddings: Option<Vec<ObjectEmbedding>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::ObjectEmbeddingsT> for ObjectEmbeddings {
     fn from(value: opk::ObjectEmbeddingsT) -> Self {
         Self {
@@ -405,6 +536,7 @@ pub struct ObjectTrack {
     pub predicted_only: bool,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::ObjectTrackT> for ObjectTrack {
     fn from(value: opk::ObjectTrackT) -> Self {
         Self {
@@ -431,6 +563,7 @@ pub struct ObjectTracks {
     pub tracks: Option<Vec<ObjectTrack>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::ObjectTracksT> for ObjectTracks {
     fn from(value: opk::ObjectTracksT) -> Self {
         Self {
@@ -453,6 +586,7 @@ pub struct PerformanceOverlay {
     pub lines: Option<Vec<String>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::PerformanceOverlayT> for PerformanceOverlay {
     fn from(value: opk::PerformanceOverlayT) -> Self {
         Self {
@@ -473,6 +607,7 @@ pub struct PoseEstimation {
     pub pitch: f32,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::PoseEstimationT> for PoseEstimation {
     fn from(value: opk::PoseEstimationT) -> Self {
         Self {
@@ -494,6 +629,7 @@ pub struct PoseEstimations {
     pub poses: Option<Vec<PoseEstimation>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::PoseEstimationsT> for PoseEstimations {
     fn from(value: opk::PoseEstimationsT) -> Self {
         Self {
@@ -515,6 +651,7 @@ pub struct SegmentationMask {
     pub bitmap: Option<BitmapData>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::SegmentationMaskT> for SegmentationMask {
     fn from(value: opk::SegmentationMaskT) -> Self {
         Self {
@@ -534,6 +671,7 @@ pub struct SegmentationMasks {
     pub masks: Option<Vec<SegmentationMask>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::SegmentationMasksT> for SegmentationMasks {
     fn from(value: opk::SegmentationMasksT) -> Self {
         Self {
@@ -556,6 +694,7 @@ pub struct TrackTrace {
     pub points: Option<Vec<Point2d>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::TrackTraceT> for TrackTrace {
     fn from(value: opk::TrackTraceT) -> Self {
         Self {
@@ -578,6 +717,7 @@ pub struct TrackTraces {
     pub traces: Option<Vec<TrackTrace>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::TrackTracesT> for TrackTraces {
     fn from(value: opk::TrackTracesT) -> Self {
         Self {
@@ -599,6 +739,7 @@ pub struct SemanticSegmentationMask {
     pub bitmap: Option<BitmapData>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::SemanticSegmentationMaskT> for SemanticSegmentationMask {
     fn from(value: opk::SemanticSegmentationMaskT) -> Self {
         Self {
@@ -619,6 +760,7 @@ pub struct InstanceSegmentationMask {
     pub bounding_box: Option<BoundingBox>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::InstanceSegmentationMaskT> for InstanceSegmentationMask {
     fn from(value: opk::InstanceSegmentationMaskT) -> Self {
         Self {
@@ -645,6 +787,7 @@ pub struct VoiceActivityDetection {
     pub discontinuity: bool,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::VoiceActivityDetectionT> for VoiceActivityDetection {
     fn from(value: opk::VoiceActivityDetectionT) -> Self {
         Self {
@@ -674,6 +817,7 @@ pub struct TurnDetection {
     pub discontinuity: bool,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::TurnDetectionT> for TurnDetection {
     fn from(value: opk::TurnDetectionT) -> Self {
         Self {
@@ -699,6 +843,7 @@ pub struct SemanticSegmentationMasks {
     pub masks: Option<Vec<SemanticSegmentationMask>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::SemanticSegmentationMasksT> for SemanticSegmentationMasks {
     fn from(value: opk::SemanticSegmentationMasksT) -> Self {
         Self {
@@ -722,6 +867,7 @@ pub struct InstanceSegmentationMasks {
     pub masks: Option<Vec<InstanceSegmentationMask>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::InstanceSegmentationMasksT> for InstanceSegmentationMasks {
     fn from(value: opk::InstanceSegmentationMasksT) -> Self {
         Self {
@@ -745,6 +891,7 @@ pub struct VoiceActivityDetections {
     pub detections: Option<Vec<VoiceActivityDetection>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::VoiceActivityDetectionsT> for VoiceActivityDetections {
     fn from(value: opk::VoiceActivityDetectionsT) -> Self {
         Self {
@@ -768,6 +915,7 @@ pub struct TurnDetections {
     pub detections: Option<Vec<TurnDetection>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::TurnDetectionsT> for TurnDetections {
     fn from(value: opk::TurnDetectionsT) -> Self {
         Self {
