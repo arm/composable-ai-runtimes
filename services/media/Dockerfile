@@ -37,7 +37,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gettext-base=0.23.1-2 \
     git=1:2.47.3-0+deb13u1 \
     libcamera-dev="${RPI_LIBCAMERA_VERSION}" \
-    libdbus-1-dev=1.16.2-2 \
+    libdbus-1-dev=1.16.6-0+deb13u1 \
     libglib2.0-dev=2.84.4-3~deb13u5 \
     libudev-dev=257.13-1~deb13u1 \
     libwebrtc-audio-processing-dev=1.3-3+b1 \
@@ -95,7 +95,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential=12.12 \
     libclang-common-19-dev=1:19.1.7-3+b1 \
     libclang1-19=1:19.1.7-3+b1 \
-    libdbus-1-dev=1.16.2-2 \
+    libdbus-1-dev=1.16.6-0+deb13u1 \
     libglib2.0-dev=2.84.4-3~deb13u5 \
     libudev-dev=257.13-1~deb13u1 \
     pkg-config=1.8.1-4 \
@@ -130,7 +130,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcamera-v4l2="${RPI_LIBCAMERA_VERSION}" \
     libcamera0.8="${RPI_LIBCAMERA_VERSION}" \
     libcap2-bin=1:2.75-10+deb13u1+b3 \
-    libdbus-1-3=1.16.2-2 \
+    libdbus-1-3=1.16.6-0+deb13u1 \
     libdrm2=2.4.124-2 \
     libgbm1=25.0.7-2+deb13u1 \
     libglib2.0-0t64=2.84.4-3~deb13u5 \
