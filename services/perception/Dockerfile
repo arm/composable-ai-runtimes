@@ -200,7 +200,9 @@ COPY --chown=perception-service:perception-service src /app/src
 
 COPY --from=grpc-health-probe /ko-app/grpc-health-probe /usr/local/bin/grpc_health_probe
 
+# Prefer pinned PyGObject overrides; use distro gst-python for native buffer mapping.
 ENV VIRTUAL_ENV=/app/.venv \
+    PYGI_OVERRIDES_PATH=/app/.venv/lib/python3.13/site-packages/gi/overrides:/usr/lib/python3/dist-packages/gi/overrides \
     PYTHONPATH=/app/src \
     XDG_RUNTIME_DIR=/run/pipewire
 
