@@ -133,3 +133,82 @@ impl From<model::BoxDetection> for PyBoxDetection {
         }
     }
 }
+
+/// Candidate label for a classification.
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "ClassificationCandidate"
+)]
+#[derive(Clone)]
+pub(super) struct PyClassificationCandidate {
+    /// Confidence score.
+    confidence: f32,
+    /// Numeric class identifier.
+    class_id: i32,
+    /// Human-readable class label.
+    text: Option<String>,
+    /// Horizontal coordinate.
+    x: f32,
+    /// Vertical coordinate.
+    y: f32,
+    /// Width.
+    width: f32,
+    /// Height.
+    height: f32,
+}
+
+impl From<model::ClassificationCandidate> for PyClassificationCandidate {
+    fn from(value: model::ClassificationCandidate) -> Self {
+        let model::ClassificationCandidate {
+            confidence,
+            class_id,
+            text,
+            x,
+            y,
+            width,
+            height,
+        } = value;
+
+        Self {
+            confidence,
+            class_id,
+            text,
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+}
+
+/// Classification candidates associated with one object.
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "Classification"
+)]
+#[derive(Clone)]
+pub(super) struct PyClassification {
+    /// Metadata for the associated object.
+    object: Option<PyObjectMetadata>,
+    /// Candidate classifications.
+    candidates: Option<Vec<PyClassificationCandidate>>,
+}
+
+impl From<model::Classification> for PyClassification {
+    fn from(value: model::Classification) -> Self {
+        let model::Classification { object, candidates } = value;
+
+        Self {
+            object: object.map(Into::into),
+            candidates: candidates.map(|nested| nested.into_iter().map(Into::into).collect()),
+        }
+    }
+}

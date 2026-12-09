@@ -9,6 +9,8 @@ use open_perception_kit::{EntryRef, NativePayload, ProducerIdentityStatus};
 use open_perception_kit_v1 as open_perception_kit;
 
 #[cfg(feature = "opk-sdk-v1")]
+pub use crate::model_result::ClassificationKind;
+#[cfg(feature = "opk-sdk-v1")]
 pub use crate::model_result::CoordinateUnits;
 #[cfg(feature = "opk-sdk-v1")]
 pub use crate::model_result::ImageSpace;

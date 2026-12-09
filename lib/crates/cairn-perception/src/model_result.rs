@@ -6,11 +6,14 @@ use open_perception_kit::fb::open_perception_kit::metadata as opk;
 use open_perception_kit_v1 as open_perception_kit;
 
 #[cfg(not(feature = "opk-sdk-v1"))]
-pub use crate::model_result_types_v0::{BoundingBox, BoxDetection, LayerInfo};
+pub use crate::model_result_types_v0::{
+    BoundingBox, BoxDetection, Classification, ClassificationCandidate, LayerInfo,
+};
 
 #[cfg(feature = "opk-sdk-v1")]
 pub use crate::model_result_types_v1::{
-    BoundingBox, BoxDetection, CoordinateUnits, ImageSpace, LayerInfo,
+    BoundingBox, BoxDetection, Classification, ClassificationCandidate, ClassificationKind,
+    CoordinateUnits, ImageSpace, LayerInfo,
 };
 
 /// Metadata shared by result objects.
@@ -121,54 +124,6 @@ impl From<opk::BoxDetectionsT> for BoxDetections {
             layer: value.layer.map(|nested| (*nested).into()),
             detections: value
                 .detections
-                .map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-/// Candidate label for a classification.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct ClassificationCandidate {
-    pub confidence: f32,
-    pub class_id: i32,
-    pub text: Option<String>,
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::ClassificationCandidateT> for ClassificationCandidate {
-    fn from(value: opk::ClassificationCandidateT) -> Self {
-        Self {
-            confidence: value.confidence,
-            class_id: value.class_id,
-            text: value.text,
-            x: value.x,
-            y: value.y,
-            width: value.w,
-            height: value.h,
-        }
-    }
-}
-
-/// Classification candidates associated with one object.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct Classification {
-    pub object: Option<ObjectMetadata>,
-    pub candidates: Option<Vec<ClassificationCandidate>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::ClassificationT> for Classification {
-    fn from(value: opk::ClassificationT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            candidates: value
-                .candidates
                 .map(|nested| nested.into_iter().map(Into::into).collect()),
         }
     }

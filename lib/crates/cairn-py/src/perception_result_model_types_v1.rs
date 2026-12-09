@@ -165,3 +165,92 @@ impl From<model::BoxDetection> for PyBoxDetection {
         }
     }
 }
+
+/// Candidate label for a classification.
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "ClassificationCandidate"
+)]
+#[derive(Clone)]
+pub(super) struct PyClassificationCandidate {
+    /// Confidence score.
+    confidence: Option<f32>,
+    /// Numeric class identifier.
+    class_id: Option<u32>,
+    /// Human-readable class label.
+    text: Option<String>,
+}
+
+impl From<model::ClassificationCandidate> for PyClassificationCandidate {
+    fn from(value: model::ClassificationCandidate) -> Self {
+        Self {
+            confidence: value.confidence,
+            class_id: value.class_id,
+            text: value.text,
+        }
+    }
+}
+
+#[gen_stub_pyclass_complex_enum]
+#[pyclass(
+    frozen,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "ClassificationKind"
+)]
+#[derive(Clone)]
+pub(super) enum PyClassificationKind {
+    Unspecified {},
+    Categorical {},
+    RecognizedText {},
+    Unrecognized { value: u8 },
+}
+
+impl From<model::ClassificationKind> for PyClassificationKind {
+    fn from(value: model::ClassificationKind) -> Self {
+        match value {
+            model::ClassificationKind::Unspecified => Self::Unspecified {},
+            model::ClassificationKind::Categorical => Self::Categorical {},
+            model::ClassificationKind::RecognizedText => Self::RecognizedText {},
+            model::ClassificationKind::Unrecognized(value) => Self::Unrecognized { value },
+        }
+    }
+}
+
+/// Classification candidates associated with one object.
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "Classification"
+)]
+#[derive(Clone)]
+pub(super) struct PyClassification {
+    /// Metadata for the associated object.
+    object: Option<PyObjectMetadata>,
+    /// Candidate classifications.
+    candidates: Option<Vec<PyClassificationCandidate>>,
+    label_set: Option<String>,
+    kind: PyClassificationKind,
+    subject_id: Option<u64>,
+}
+
+impl From<model::Classification> for PyClassification {
+    fn from(value: model::Classification) -> Self {
+        Self {
+            object: value.object.map(Into::into),
+            candidates: value
+                .candidates
+                .map(|nested| nested.into_iter().map(Into::into).collect()),
+            label_set: value.label_set,
+            kind: value.kind.into(),
+            subject_id: value.subject_id,
+        }
+    }
+}

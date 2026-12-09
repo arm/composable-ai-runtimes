@@ -108,3 +108,68 @@ pub struct BoxDetection {
     pub class_id: Option<u32>,
     pub text: Option<String>,
 }
+
+/// One possible classification result, with an optional confidence score,
+/// numeric class identifier, and human-readable label.
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct ClassificationCandidate {
+    pub confidence: Option<f32>,
+    pub class_id: Option<u32>,
+    pub text: Option<String>,
+}
+
+impl From<opk::ClassificationCandidateT> for ClassificationCandidate {
+    fn from(value: opk::ClassificationCandidateT) -> Self {
+        Self {
+            confidence: value.confidence,
+            class_id: value.class_id,
+            text: value.text,
+        }
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClassificationKind {
+    Unspecified,
+    Categorical,
+    RecognizedText,
+    Unrecognized(u8),
+}
+
+impl From<opk::ClassificationKind> for ClassificationKind {
+    fn from(value: opk::ClassificationKind) -> Self {
+        match value {
+            opk::ClassificationKind::Unspecified => Self::Unspecified,
+            opk::ClassificationKind::Categorical => Self::Categorical,
+            opk::ClassificationKind::RecognizedText => Self::RecognizedText,
+            _ => Self::Unrecognized(value.0),
+        }
+    }
+}
+
+/// Classification candidates associated with one object.
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct Classification {
+    pub object: Option<ObjectMetadata>,
+    pub candidates: Option<Vec<ClassificationCandidate>>,
+    pub label_set: Option<String>,
+    pub kind: ClassificationKind,
+    pub subject_id: Option<u64>,
+}
+
+impl From<opk::ClassificationT> for Classification {
+    fn from(value: opk::ClassificationT) -> Self {
+        Self {
+            object: value.object.map(|nested| (*nested).into()),
+            candidates: value
+                .candidates
+                .map(|nested| nested.into_iter().map(Into::into).collect()),
+            label_set: value.label_set,
+            kind: value.kind.into(),
+            subject_id: value.subject_id,
+        }
+    }
+}

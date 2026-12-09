@@ -8,12 +8,13 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
 #[cfg(not(feature = "opk-sdk-v1"))]
 pub(super) use crate::perception_result_model_types_v0::{
-    PyBoundingBox, PyBoxDetection, PyLayerInfo,
+    PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate, PyLayerInfo,
 };
 
 #[cfg(feature = "opk-sdk-v1")]
 pub(super) use crate::perception_result_model_types_v1::{
-    PyBoundingBox, PyBoxDetection, PyCoordinateUnits, PyImageSpace, PyLayerInfo,
+    PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate,
+    PyClassificationKind, PyCoordinateUnits, PyImageSpace, PyLayerInfo,
 };
 
 /// Metadata shared by result objects.
@@ -37,16 +38,10 @@ pub(super) struct PyObjectMetadata {
 
 impl From<model::ObjectMetadata> for PyObjectMetadata {
     fn from(value: model::ObjectMetadata) -> Self {
-        let model::ObjectMetadata {
-            id,
-            parent_id,
-            creation_timestamp_ns,
-        } = value;
-
         Self {
-            id,
-            parent_id,
-            creation_timestamp_ns,
+            id: value.id,
+            parent_id: value.parent_id,
+            creation_timestamp_ns: value.creation_timestamp_ns,
         }
     }
 }
@@ -214,85 +209,6 @@ impl From<model::BoxDetections> for PyBoxDetections {
             schema_minor,
             layer: layer.map(Into::into),
             detections: detections.map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-/// Candidate label for a classification.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "ClassificationCandidate"
-)]
-#[derive(Clone)]
-pub(super) struct PyClassificationCandidate {
-    /// Confidence score.
-    confidence: f32,
-    /// Numeric class identifier.
-    class_id: i32,
-    /// Human-readable class label.
-    text: Option<String>,
-    /// Horizontal coordinate.
-    x: f32,
-    /// Vertical coordinate.
-    y: f32,
-    /// Width.
-    width: f32,
-    /// Height.
-    height: f32,
-}
-
-impl From<model::ClassificationCandidate> for PyClassificationCandidate {
-    fn from(value: model::ClassificationCandidate) -> Self {
-        let model::ClassificationCandidate {
-            confidence,
-            class_id,
-            text,
-            x,
-            y,
-            width,
-            height,
-        } = value;
-
-        Self {
-            confidence,
-            class_id,
-            text,
-            x,
-            y,
-            width,
-            height,
-        }
-    }
-}
-
-/// Classification candidates associated with one object.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "Classification"
-)]
-#[derive(Clone)]
-pub(super) struct PyClassification {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Candidate classifications.
-    candidates: Option<Vec<PyClassificationCandidate>>,
-}
-
-impl From<model::Classification> for PyClassification {
-    fn from(value: model::Classification) -> Self {
-        let model::Classification { object, candidates } = value;
-
-        Self {
-            object: object.map(Into::into),
-            candidates: candidates.map(|nested| nested.into_iter().map(Into::into).collect()),
         }
     }
 }
@@ -1246,6 +1162,8 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyImageSpace>()?;
     #[cfg(feature = "opk-sdk-v1")]
     module.add_class::<PyCoordinateUnits>()?;
+    #[cfg(feature = "opk-sdk-v1")]
+    module.add_class::<PyClassificationKind>()?;
     module.add_class::<PyBoundingBox>()?;
     module.add_class::<PyPoint2d>()?;
     module.add_class::<PyBitmapData>()?;
