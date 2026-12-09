@@ -34,9 +34,9 @@ files = { glob = ["**/*.rs", "**/Cargo.toml"] }
 
 [[repos.hooks]]
 id = "cargo-test-opk-sdk-v1"
-name = "cargo test (OPK SDK 1.0)"
+name = "cargo test (OPK SDK 1.2)"
 language = "system"
-entry = "cargo test -p arm-cairn-perception --lib --features opk-sdk-v1"
+entry = "cargo test --manifest-path opk-v1/Cargo.toml -p arm-cairn-perception --lib"
 pass_filenames = false
 stages = ["pre-push"]
 files = { glob = ["**/*.rs", "**/Cargo.toml"] }

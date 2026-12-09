@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[workspace]
+members = ["cairn-perception"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.2"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+cairn-media = { package = "arm-cairn-media", path = "../crates/cairn-media", version = "=0.0.2" }
+cairn-notification = { package = "arm-cairn-notification", path = "../crates/cairn-notification", version = "=0.0.2" }
+open_perception_kit_v1 = { package = "open_perception_kit", version = "=1.2.0" }
+flatbuffers = "=25.12.19"
+tokio = "=1.53.1"
+tonic = "=0.14.5"
+tonic-health = "=0.14.5"
+tonic-prost = "=0.14.5"
+tonic-prost-build = "=0.14.5"
+prost = "=0.14.3"

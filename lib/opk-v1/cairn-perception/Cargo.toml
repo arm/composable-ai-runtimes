@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "arm-cairn-perception"
+version.workspace = true
+description = "Internal perception service client for Cairn"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "cairn_perception"
+path = "../../crates/cairn-perception/src/lib.rs"
+
+[features]
+default = ["opk-sdk-v1"]
+opk-sdk-v1 = ["dep:open_perception_kit_v1"]
+
+[dependencies]
+tonic-health = { workspace = true }
+tokio = { workspace = true, features = ["time"] }
+cairn-media = { workspace = true }
+open_perception_kit_v1 = { workspace = true, optional = true }
+flatbuffers = { workspace = true }
+prost = { workspace = true }
+tonic = { workspace = true }
+tonic-prost = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync"] }
+tonic-prost-build = { workspace = true }
