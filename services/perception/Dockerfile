@@ -128,6 +128,9 @@ WORKDIR /app
 
 FROM pipewire-client-build AS python-dependencies
 
+ARG PERCEPTION_PYPROJECT=pyproject.toml
+ARG PERCEPTION_UV_LOCK=uv.lock
+
 ENV UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=0
 
@@ -137,10 +140,12 @@ COPY --from=uv /uv /usr/local/bin/uv
 # workspace is a named build context supplied by Compose additional_contexts,
 # not a Dockerfile stage; DL3022 does not recognize this external context.
 # hadolint ignore=DL3022
-COPY --from=workspace pyproject.toml uv.lock /workspace/
+COPY --from=workspace pyproject.toml /workspace/pyproject.toml
+# hadolint ignore=DL3022
+COPY --from=workspace ${PERCEPTION_UV_LOCK} /workspace/uv.lock
 # hadolint ignore=DL3022
 COPY --from=workspace lib/pyproject.toml /workspace/lib/
-COPY pyproject.toml /workspace/services/perception/
+COPY ${PERCEPTION_PYPROJECT} /workspace/services/perception/pyproject.toml
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 
 RUN --mount=type=cache,target=/root/.cache/uv \
@@ -211,7 +216,9 @@ HEALTHCHECK --interval=5s --timeout=6s --start-period=15s --retries=12 \
 
 USER perception-service
 
-CMD ["/app/.venv/bin/python", "-B", "-m", "perception_service", "--model-path", "/models", "--model-schema-path", "/opt/opk/share/opk/schemas/json/v1"]
+ARG OPK_MODEL_SCHEMA_PATH=/opt/opk/share/opk/schemas/json/v1
+ENV OPK_MODEL_SCHEMA_PATH=${OPK_MODEL_SCHEMA_PATH}
+CMD ["sh", "-c", "exec /app/.venv/bin/python -B -m perception_service --model-path /models --model-schema-path \"$OPK_MODEL_SCHEMA_PATH\""]
 
 FROM runtime-common AS runtime
 

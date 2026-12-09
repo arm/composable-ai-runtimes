@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+services:
+  messaging-service:
+    extends:
+      file: compose.yaml
+      service: messaging-service
+    platform: linux/arm64
+
+  media-service:
+    extends:
+      file: compose.yaml
+      service: media-service
+    platform: linux/arm64
+
+  perception-service:
+    extends:
+      file: compose.yaml
+      service: perception-service
+    platform: linux/arm64
+    image: perception-service:opk-v1
+    build:
+      args:
+        OPK_MODEL_SCHEMA_PATH: /opt/opk/share/opk/schemas/json/v2
+        OPK_PACKAGE_URL: https://github.com/arm/open-perception-kit/releases/download/v0.1.5/opk-0.1.5-linux-aarch64.tar.gz
+        OPK_PACKAGE_SHA256: 2c825e6568eae95c4536019f03f4409a6463b7ff3bb9b4ce994495ab3c992af0
+        PERCEPTION_PYPROJECT: pyproject.opk-v1.toml
+        PERCEPTION_UV_LOCK: services/perception/uv.opk-v1.lock
+
+volumes:
+  pipewire-runtime:
