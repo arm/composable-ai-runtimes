@@ -25,33 +25,20 @@ class SampleInfo(object):
         self._tab = flatbuffers.table.Table(buf, pos)
 
     # SampleInfo
-    def Sequence(self):
-        o = flatbuffers.number_types.UOffsetTFlags.py_type(self._tab.Offset(4))
-        if o != 0:
-            return self._tab.Get(flatbuffers.number_types.Uint64Flags, o + self._tab.Pos)
-        return 0
-
-    # SampleInfo
     def PtsNs(self):
-        o = flatbuffers.number_types.UOffsetTFlags.py_type(self._tab.Offset(6))
+        o = flatbuffers.number_types.UOffsetTFlags.py_type(self._tab.Offset(4))
         if o != 0:
             return self._tab.Get(flatbuffers.number_types.Uint64Flags, o + self._tab.Pos)
         return None
 
 def SampleInfoStart(builder):
-    builder.StartObject(2)
+    builder.StartObject(1)
 
 def Start(builder):
     SampleInfoStart(builder)
 
-def SampleInfoAddSequence(builder, sequence):
-    builder.PrependUint64Slot(0, sequence, 0)
-
-def AddSequence(builder, sequence):
-    SampleInfoAddSequence(builder, sequence)
-
 def SampleInfoAddPtsNs(builder, ptsNs):
-    builder.PrependUint64Slot(1, ptsNs, None)
+    builder.PrependUint64Slot(0, ptsNs, None)
 
 def AddPtsNs(builder, ptsNs):
     SampleInfoAddPtsNs(builder, ptsNs)

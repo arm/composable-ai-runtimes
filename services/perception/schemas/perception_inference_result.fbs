@@ -43,14 +43,12 @@ table Frame {
 }
 
 table SampleInfo {
-  // Scoped to the session, not a globally unique sample ID.
-  sequence:ulong (id: 0);
   // GStreamer presentation time in nanoseconds, not hardware capture time.
   // Zero is valid; null means unavailable.
-  pts_ns:ulong = null (id: 1);
+  pts_ns:ulong = null (id: 0);
 }
 
-// Ok requires sample identity; optional frame and results belong to that sample.
+// Ok requires sample information; optional frame and results belong to that sample.
 // Error replies omit sample, frame and packet. These conditional rules must be
 // enforced by producers/consumers; the schema does not validate them.
 table PerceptionInferenceResult {

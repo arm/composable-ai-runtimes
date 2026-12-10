@@ -421,8 +421,7 @@ impl<'a> flatbuffers::Follow<'a> for SampleInfo<'a> {
 }
 
 impl<'a> SampleInfo<'a> {
-  pub const VT_SEQUENCE: flatbuffers::VOffsetT = 4;
-  pub const VT_PTS_NS: flatbuffers::VOffsetT = 6;
+  pub const VT_PTS_NS: flatbuffers::VOffsetT = 4;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -435,18 +434,10 @@ impl<'a> SampleInfo<'a> {
   ) -> flatbuffers::WIPOffset<SampleInfo<'bldr>> {
     let mut builder = SampleInfoBuilder::new(_fbb);
     if let Some(x) = args.pts_ns { builder.add_pts_ns(x); }
-    builder.add_sequence(args.sequence);
     builder.finish()
   }
 
 
-  #[inline]
-  pub fn sequence(&self) -> u64 {
-    // Safety:
-    // Created from valid Table for this object
-    // which contains a valid value in this slot
-    unsafe { self._tab.get::<u64>(SampleInfo::VT_SEQUENCE, Some(0)).unwrap()}
-  }
   #[inline]
   pub fn pts_ns(&self) -> Option<u64> {
     // Safety:
@@ -463,21 +454,18 @@ impl flatbuffers::Verifiable for SampleInfo<'_> {
   ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
     use self::flatbuffers::Verifiable;
     v.visit_table(pos)?
-     .visit_field::<u64>("sequence", Self::VT_SEQUENCE, false)?
      .visit_field::<u64>("pts_ns", Self::VT_PTS_NS, false)?
      .finish();
     Ok(())
   }
 }
 pub struct SampleInfoArgs {
-    pub sequence: u64,
     pub pts_ns: Option<u64>,
 }
 impl<'a> Default for SampleInfoArgs {
   #[inline]
   fn default() -> Self {
     SampleInfoArgs {
-      sequence: 0,
       pts_ns: None,
     }
   }
@@ -488,10 +476,6 @@ pub struct SampleInfoBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
   start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
 }
 impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> SampleInfoBuilder<'a, 'b, A> {
-  #[inline]
-  pub fn add_sequence(&mut self, sequence: u64) {
-    self.fbb_.push_slot::<u64>(SampleInfo::VT_SEQUENCE, sequence, 0);
-  }
   #[inline]
   pub fn add_pts_ns(&mut self, pts_ns: u64) {
     self.fbb_.push_slot_always::<u64>(SampleInfo::VT_PTS_NS, pts_ns);
@@ -514,7 +498,6 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> SampleInfoBuilder<'a, 'b, A> {
 impl core::fmt::Debug for SampleInfo<'_> {
   fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
     let mut ds = f.debug_struct("SampleInfo");
-      ds.field("sequence", &self.sequence());
       ds.field("pts_ns", &self.pts_ns());
       ds.finish()
   }
