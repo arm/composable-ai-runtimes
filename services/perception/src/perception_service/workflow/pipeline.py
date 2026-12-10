@@ -10,6 +10,9 @@ from perception_service._proto.perception.v1.perception_pb2 import (
     WorkflowSpec,
 )
 from perception_service.workflow.stage import StageDefinition, StageFactory
+from perception_service.workflow.stages.inference_result_export import (
+    InferenceResultExportStageDefinition,
+)
 from perception_service.workflow.stages.output import FakeSinkStageDefinition
 from perception_service.workflow.stages.opk_comm import OpkCommStageDefinition
 from perception_service.opk.config import OpkCommEndpoint
@@ -90,6 +93,8 @@ class PipelineBuilder:
         self,
         workflow_spec: WorkflowSpec,
         opk_comm_endpoint: OpkCommEndpoint | None = None,
+        *,
+        enable_inference_result_export: bool = False,
     ) -> PerceptionPipeline:
         if workflow_spec.source.WhichOneof("source") != "camera":
             raise PipelineBuildError(
@@ -117,6 +122,11 @@ class PipelineBuilder:
                 for stage in workflow_spec.stages
             ),
             *additive_stages,
+            *(
+                [InferenceResultExportStageDefinition()]
+                if enable_inference_result_export
+                else []
+            ),
             output_stage,
         ]
 
