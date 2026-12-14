@@ -10,6 +10,12 @@ use crate::perception::{
     perception_service_client::PerceptionServiceClient,
 };
 use crate::validation_result::ResolvedStage;
+#[cfg(feature = "perception-results")]
+use iceoryx2::port::client::Client;
+#[cfg(feature = "perception-results")]
+use iceoryx2::prelude::{BackpressureStrategy, NodeBuilder, ServiceName, ipc_threadsafe};
+#[cfg(feature = "perception-results")]
+use std::sync::Arc;
 use tonic::Request;
 use tonic::transport::Channel;
 
@@ -85,6 +91,28 @@ pub struct SessionSnapshot {
     pub disabled_stage_ids: Vec<String>,
 }
 
+#[cfg(feature = "perception-results")]
+type FrameClient = Client<ipc_threadsafe::Service, bool, (), [u8], ()>;
+
+#[cfg(feature = "perception-results")]
+fn connect_frame_client(id: &str) -> Result<FrameClient, PerceptionError> {
+    let name =
+        ServiceName::new(id).map_err(|error| PerceptionError::Transport(error.to_string()))?;
+    let node = NodeBuilder::new()
+        .create::<ipc_threadsafe::Service>()
+        .map_err(|error| PerceptionError::Transport(error.to_string()))?;
+    let service = node
+        .service_builder(&name)
+        .request_response::<bool, [u8]>()
+        .open()
+        .map_err(|error| PerceptionError::Transport(error.to_string()))?;
+    service
+        .client_builder()
+        .backpressure_strategy(BackpressureStrategy::DiscardData)
+        .create()
+        .map_err(|error| PerceptionError::Transport(error.to_string()))
+}
+
 /// A handle to a remote perception session.
 #[derive(Debug, Clone)]
 pub struct PerceptionSession {
@@ -94,9 +122,46 @@ pub struct PerceptionSession {
     debug_endpoint: Option<DebugPorts>,
     topics: SessionTopics,
     client: PerceptionServiceClient<Channel>,
+    #[cfg(feature = "perception-results")]
+    frame_client: Arc<FrameClient>,
 }
 
 impl PerceptionSession {
+    #[cfg(feature = "perception-results")]
+    pub async fn get_result(
+        &self,
+        include_frame: bool,
+        timeout: std::time::Duration,
+    ) -> Result<crate::PerceptionResponse, PerceptionError> {
+        let response = tokio::time::timeout(timeout, async {
+            let pending_response = loop {
+                let pending_response = self
+                    .frame_client
+                    .send_copy(include_frame)
+                    .map_err(|error| PerceptionError::Transport(error.to_string()))?;
+                if pending_response.number_of_server_connections() > 0 {
+                    break pending_response;
+                }
+                drop(pending_response);
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            };
+            loop {
+                if let Some(response) = pending_response
+                    .receive()
+                    .map_err(|error| PerceptionError::Transport(error.to_string()))?
+                {
+                    return Ok::<_, PerceptionError>(response);
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .map_err(|_| {
+            PerceptionError::Transport("timed out waiting for perception result".into())
+        })??;
+        crate::PerceptionResponse::from_response(response)
+    }
+
     /// Returns the remote session identifier.
     pub fn id(&self) -> &str {
         &self.id
@@ -236,37 +301,23 @@ impl PerceptionSession {
         }
 
         let topics = session.topics.map(SessionTopics::from).unwrap_or_default();
+        #[cfg(feature = "perception-results")]
+        let frame_client = Arc::new(connect_frame_client(&session.id)?);
 
-        Ok(Self::new(
-            session.id,
-            session.workflow_name,
-            session.stages.into_iter().map(Into::into).collect(),
-            session.debug_endpoint.map(|ports| DebugPorts {
+        Ok(Self {
+            id: session.id,
+            workflow_name: session.workflow_name,
+            stages: session.stages.into_iter().map(Into::into).collect(),
+            debug_endpoint: session.debug_endpoint.map(|ports| DebugPorts {
                 http_port: ports.http_port,
                 ws_port: ports.ws_port,
                 ctrl_port: ports.ctrl_port,
             }),
             topics,
             client,
-        ))
-    }
-
-    pub(crate) fn new(
-        id: String,
-        workflow_name: String,
-        stages: Vec<ResolvedStage>,
-        debug_endpoint: Option<DebugPorts>,
-        topics: SessionTopics,
-        client: PerceptionServiceClient<Channel>,
-    ) -> Self {
-        Self {
-            id,
-            workflow_name,
-            stages,
-            debug_endpoint,
-            topics,
-            client,
-        }
+            #[cfg(feature = "perception-results")]
+            frame_client,
+        })
     }
 }
 

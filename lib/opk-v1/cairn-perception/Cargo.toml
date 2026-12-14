@@ -13,10 +13,12 @@ name = "cairn_perception"
 path = "../../crates/cairn-perception/src/lib.rs"
 
 [features]
-default = ["opk-sdk-v1"]
+default = ["opk-sdk-v1", "perception-results"]
+perception-results = ["dep:iceoryx2"]
 opk-sdk-v1 = ["dep:open_perception_kit_v1"]
 
 [dependencies]
+iceoryx2 = { workspace = true, optional = true }
 tonic-health = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
 cairn-media = { workspace = true }

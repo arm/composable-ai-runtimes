@@ -11,6 +11,7 @@ edition = "2024"
 license = "Apache-2.0"
 
 [workspace.dependencies]
+iceoryx2 = "=0.10.1"
 cairn-media = { package = "arm-cairn-media", path = "../crates/cairn-media", version = "=0.0.2" }
 cairn-notification = { package = "arm-cairn-notification", path = "../crates/cairn-notification", version = "=0.0.2" }
 open_perception_kit_v1 = { package = "open_perception_kit", version = "=1.2.0" }

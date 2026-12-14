@@ -1,0 +1,105 @@
+// SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+// SPDX-License-Identifier: Apache-2.0
+
+use crate::perception_inference_result::{PerceptionInferenceResult, PixelFormat, ReplyStatus};
+use crate::{PerceptionError, PerceptionResult};
+use iceoryx2::response::Response;
+use iceoryx2::service::ipc_threadsafe;
+
+pub struct PerceptionResponse {
+    pub results: Option<PerceptionResult>,
+    pub frame: Option<PerceptionFrame>,
+}
+
+pub struct PerceptionFrame {
+    response: Response<ipc_threadsafe::Service, [u8], ()>,
+}
+
+impl PerceptionResponse {
+    pub(crate) fn from_response(
+        response: Response<ipc_threadsafe::Service, [u8], ()>,
+    ) -> Result<Self, PerceptionError> {
+        let result = flatbuffers::root::<PerceptionInferenceResult<'_>>(response.payload())
+            .map_err(|error| PerceptionError::InvalidResponse(error.to_string()))?;
+        if result.status() != ReplyStatus::Ok {
+            return Err(PerceptionError::Rpc(format!(
+                "perception result failed: {:?}: {}",
+                result.status(),
+                result.error_message().unwrap_or_default()
+            )));
+        }
+        let Some(frame) = result.frame() else {
+            return Ok(Self {
+                results: None,
+                frame: None,
+            });
+        };
+        let bytes_per_pixel = match frame.format() {
+            PixelFormat::Gray8 => 1,
+            PixelFormat::RGB8 | PixelFormat::BGR8 => 3,
+            PixelFormat::RGBA8 | PixelFormat::BGRA8 => 4,
+            _ => {
+                return Err(PerceptionError::InvalidResponse(
+                    "perception response has an unrecognized pixel format".into(),
+                ));
+            }
+        };
+        let expected_size = u64::from(frame.width())
+            .checked_mul(u64::from(frame.height()))
+            .and_then(|pixels| pixels.checked_mul(bytes_per_pixel))
+            .and_then(|bytes| usize::try_from(bytes).ok());
+        if expected_size != Some(frame.data().len()) {
+            return Err(PerceptionError::InvalidResponse(format!(
+                "frame byte length mismatch: {}x{} {:?} with {} bytes",
+                frame.width(),
+                frame.height(),
+                frame.format(),
+                frame.data().len()
+            )));
+        }
+        Ok(Self {
+            results: None,
+            frame: Some(PerceptionFrame { response }),
+        })
+    }
+}
+
+impl PerceptionFrame {
+    pub fn width(&self) -> u32 {
+        flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
+            .expect("PerceptionFrame must contain a valid FlatBuffer")
+            .frame()
+            .expect("PerceptionFrame response must contain a frame")
+            .width()
+    }
+    pub fn height(&self) -> u32 {
+        flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
+            .expect("PerceptionFrame must contain a valid FlatBuffer")
+            .frame()
+            .expect("PerceptionFrame response must contain a frame")
+            .height()
+    }
+    pub fn pixel_format(&self) -> &str {
+        flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
+            .expect("PerceptionFrame must contain a valid FlatBuffer")
+            .frame()
+            .expect("PerceptionFrame response must contain a frame")
+            .format()
+            .variant_name()
+            .expect("PerceptionFrame must contain a recognized pixel format")
+    }
+    pub fn bytes(&self) -> &[u8] {
+        flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
+            .expect("PerceptionFrame must contain a valid FlatBuffer")
+            .frame()
+            .expect("PerceptionFrame response must contain a frame")
+            .data()
+            .bytes()
+    }
+}
+
+impl AsRef<[u8]> for PerceptionFrame {
+    fn as_ref(&self) -> &[u8] {
+        self.bytes()
+    }
+}

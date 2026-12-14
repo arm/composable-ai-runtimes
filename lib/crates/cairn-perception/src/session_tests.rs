@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
+#[cfg(feature = "perception-results")]
+use iceoryx2::prelude::{NodeBuilder, PortFactory, ServiceName, ipc_threadsafe};
 use tonic::{Code, Status};
 
 use crate::mock_perception_service::{MockServerHandle, MockSnapshotResponse, start_mock_server};
@@ -9,25 +11,111 @@ use crate::perception::{
     SessionSnapshot as ProtoSessionSnapshot, SessionState as ProtoSessionState,
     SessionStatus as ProtoSessionStatus, StageControlRequest, StatusInfo as ProtoStatusInfo,
 };
-use crate::{
-    PerceptionError, PerceptionSession, SessionSnapshot, SessionState, SessionStatus, SessionTopics,
-};
+use crate::{PerceptionError, PerceptionSession, SessionSnapshot, SessionState, SessionStatus};
+
+#[cfg(feature = "perception-results")]
+#[tokio::test]
+async fn from_proto_rejects_a_missing_iceoryx_service() {
+    let channel = tonic::transport::Channel::from_static("http://127.0.0.1:1").connect_lazy();
+    let client =
+        crate::perception::perception_service_client::PerceptionServiceClient::new(channel);
+
+    let result = PerceptionSession::from_proto(
+        ProtoPerceptionSession {
+            id: format!("missing-iceoryx-service-{}", std::process::id()),
+            ..Default::default()
+        },
+        client,
+    );
+
+    assert_eq!(
+        result.expect_err("missing iceoryx service must fail session construction"),
+        PerceptionError::Transport("RequestResponseOpenError::DoesNotExist".to_string()),
+    );
+}
+
+#[cfg(feature = "perception-results")]
+#[tokio::test]
+async fn session_clones_share_the_iceoryx_client() {
+    let node = NodeBuilder::new()
+        .create::<ipc_threadsafe::Service>()
+        .unwrap();
+    let id = format!("iceoryx-service-{}", std::process::id());
+    let name = ServiceName::new(&id).unwrap();
+    let service = node
+        .service_builder(&name)
+        .request_response::<bool, [u8]>()
+        .create()
+        .unwrap();
+    let channel = tonic::transport::Channel::from_static("http://127.0.0.1:1").connect_lazy();
+    let client =
+        crate::perception::perception_service_client::PerceptionServiceClient::new(channel);
+    let proto = ProtoPerceptionSession {
+        id: id.clone(),
+        ..Default::default()
+    };
+
+    let session =
+        PerceptionSession::from_proto(proto, client).expect("client setup should succeed");
+    let cloned = session.clone();
+
+    assert_eq!(session.id(), id);
+    assert_eq!(service.dynamic_config().number_of_clients(), 1);
+    drop(session);
+    assert_eq!(cloned.id(), id);
+    assert_eq!(service.dynamic_config().number_of_clients(), 1);
+    drop(cloned);
+    assert_eq!(service.dynamic_config().number_of_clients(), 0);
+}
+
+#[cfg(feature = "perception-results")]
+#[tokio::test]
+async fn from_proto_rejects_an_incompatible_iceoryx_service() {
+    let node = NodeBuilder::new()
+        .create::<ipc_threadsafe::Service>()
+        .unwrap();
+    let id = format!("incompatible-iceoryx-service-{}", std::process::id());
+    let _service = node
+        .service_builder(&ServiceName::new(&id).unwrap())
+        .request_response::<bool, u64>()
+        .create()
+        .unwrap();
+    let channel = tonic::transport::Channel::from_static("http://127.0.0.1:1").connect_lazy();
+    let client =
+        crate::perception::perception_service_client::PerceptionServiceClient::new(channel);
+    let proto = ProtoPerceptionSession {
+        id,
+        ..Default::default()
+    };
+
+    let result = PerceptionSession::from_proto(proto, client);
+
+    assert_eq!(
+        result.expect_err("incompatible iceoryx service must fail session construction"),
+        PerceptionError::Transport(
+            "RequestResponseOpenError::IncompatibleRequestOrResponseType".to_string()
+        ),
+    );
+}
 
 async fn connect_test_session(server: &MockServerHandle) -> PerceptionSession {
+    #[cfg(feature = "perception-results")]
+    server.create_iceoryx_service("session-123");
     let client = crate::perception::perception_service_client::PerceptionServiceClient::connect(
         server.endpoint().to_owned(),
     )
     .await
     .expect("failed to connect client");
 
-    PerceptionSession::new(
-        "session-123".to_string(),
-        "front-door".to_string(),
-        Vec::new(),
-        None,
-        SessionTopics::default(),
+    PerceptionSession::from_proto(
+        ProtoPerceptionSession {
+            id: "session-123".to_string(),
+            workflow_name: "front-door".to_string(),
+            ..Default::default()
+        },
         client,
     )
+    .expect("failed to create test session")
 }
 
 #[tokio::test]

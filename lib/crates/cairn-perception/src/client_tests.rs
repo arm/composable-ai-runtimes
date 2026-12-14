@@ -500,14 +500,17 @@ async fn stop_sends_session_id() {
     let client = PerceptionServiceClient::connect(server.endpoint().to_owned())
         .await
         .expect("failed to connect client");
-    let session = PerceptionSession::new(
-        "session-123".to_string(),
-        "front-door".to_string(),
-        Vec::new(),
-        None,
-        SessionTopics::default(),
+    #[cfg(feature = "perception-results")]
+    server.create_iceoryx_service("session-123");
+    let session = PerceptionSession::from_proto(
+        ProtoPerceptionSession {
+            id: "session-123".to_string(),
+            workflow_name: "front-door".to_string(),
+            ..Default::default()
+        },
         client,
-    );
+    )
+    .expect("failed to create test session");
     let expected_request = StopSessionRequest {
         session_id: "session-123".to_string(),
     };
@@ -537,14 +540,17 @@ async fn stop_maps_grpc_status_to_service_error() {
     let client = PerceptionServiceClient::connect(server.endpoint().to_owned())
         .await
         .expect("failed to connect client");
-    let session = PerceptionSession::new(
-        "session-123".to_string(),
-        "front-door".to_string(),
-        Vec::new(),
-        None,
-        SessionTopics::default(),
+    #[cfg(feature = "perception-results")]
+    server.create_iceoryx_service("session-123");
+    let session = PerceptionSession::from_proto(
+        ProtoPerceptionSession {
+            id: "session-123".to_string(),
+            workflow_name: "front-door".to_string(),
+            ..Default::default()
+        },
         client,
-    );
+    )
+    .expect("failed to create test session");
     let expected_error = PerceptionError::Rpc(
         "failed to stop perception session: Unavailable: runtime unavailable".to_string(),
     );
