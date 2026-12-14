@@ -5,10 +5,10 @@ import gi
 import pytest
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst  # noqa: E402
+from gi.repository import Gst
 
-from perception_service._proto.media.v1 import stream_configuration_pb2 as media_pb2  # noqa: E402
-from perception_service.workflow.stages.source import (  # noqa: E402
+from perception_service._proto.media.v1 import stream_configuration_pb2 as media_pb2
+from perception_service.workflow.stages.source import (
     CameraSourceDefinition,
 )
 

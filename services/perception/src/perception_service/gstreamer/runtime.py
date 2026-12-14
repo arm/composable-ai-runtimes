@@ -11,23 +11,23 @@ import gi
 from loguru import logger
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst  # noqa: E402
+from gi.repository import Gst
 
-from perception_service.gstreamer.glib_dispatcher import (  # noqa: E402
+from perception_service.gstreamer.glib_dispatcher import (
     GLibTaskDispatcher,
 )
-from perception_service.errors import (  # noqa: E402
+from perception_service.errors import (
     FailedPreconditionError,
     InternalError,
     NotFoundError,
     ResourceExhaustedError,
 )
-from perception_service.gstreamer.errors import (  # noqa: E402
+from perception_service.gstreamer.errors import (
     PipelineError,
     RuntimeUnavailableError,
 )
-from perception_service.gstreamer.runtime_policy import validate_runtime_limits  # noqa: E402
-from perception_service.pipeline_types import (  # noqa: E402
+from perception_service.gstreamer.runtime_policy import validate_runtime_limits
+from perception_service.pipeline_types import (
     PipelineEventSink,
     RuntimePipelineEvent,
     RuntimePipelineEventKind,

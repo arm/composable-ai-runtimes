@@ -9,26 +9,26 @@ import gi
 import pytest
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst as GstRuntime  # noqa: E402
+from gi.repository import Gst as GstRuntime
 
-from perception_service.gstreamer.runtime import (  # noqa: E402
+from perception_service.gstreamer.runtime import (
     GStreamerRuntime,
     _log_bus_message,
 )
-from perception_service.pipeline_manager import PipelineManager  # noqa: E402
-from perception_service.pipeline_store import PipelineStore  # noqa: E402
-from perception_service.pipeline_types import (  # noqa: E402
+from perception_service.pipeline_manager import PipelineManager
+from perception_service.pipeline_store import PipelineStore
+from perception_service.pipeline_types import (
     PipelineEventSink,
     RuntimePipelineEvent,
     RuntimePipelineEventKind,
 )
-from perception_service.service import PerceptionService  # noqa: E402
-from perception_service.messaging.lifecycle import (  # noqa: E402
+from perception_service.service import PerceptionService
+from perception_service.messaging.lifecycle import (
     LifecyclePublisher,
     SessionState,
 )
 
-from .runtime_test_support import (  # noqa: E402
+from .runtime_test_support import (
     create_runtime_with_managed_pipeline,
 )
 

@@ -10,7 +10,7 @@ from perception_service._proto.media.v1.stream_configuration_pb2 import StreamCo
 from perception_service.gstreamer.values import contains_nul
 
 gi.require_version("GstVideo", "1.0")
-from gi.repository import GstVideo  # noqa: E402
+from gi.repository import GstVideo
 
 
 type CameraFormatConversion = Callable[[StreamConfiguration], tuple[str, ...]]

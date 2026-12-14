@@ -76,5 +76,10 @@ extend = "../../pyproject.toml"
 extend-exclude = ["src/perception_service/_proto/", "src/perception_service/generated/"]
 lint.select = ["E4", "E7", "E9", "F"]
 
+[tool.ruff.lint.per-file-ignores]
+"src/perception_service/gstreamer/*.py" = ["E402"]
+"src/perception_service/workflow/stages/source_conversion.py" = ["E402"]
+"tests/integration/gstreamer/*.py" = ["E402"]
+
 [tool.ty.src]
 exclude = ["src/perception_service/_proto/", "src/perception_service/generated/"]

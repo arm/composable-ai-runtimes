@@ -12,16 +12,16 @@ import gi
 import pytest
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst as GstRuntime  # noqa: E402
+from gi.repository import Gst as GstRuntime
 
-import perception_service.gstreamer.runtime as gstreamer_runtime  # noqa: E402
-from perception_service.gstreamer.errors import (  # noqa: E402
+import perception_service.gstreamer.runtime as gstreamer_runtime
+from perception_service.gstreamer.errors import (
     DispatcherUnavailableError,
     PipelineError,
     RuntimeUnavailableError,
 )
-from perception_service.gstreamer.glib_dispatcher import GLibTaskDispatcher  # noqa: E402
-from perception_service.gstreamer.runtime import (  # noqa: E402
+from perception_service.gstreamer.glib_dispatcher import GLibTaskDispatcher
+from perception_service.gstreamer.runtime import (
     GStreamerRuntime,
     ManagedPipeline,
     parse_pipeline,
@@ -30,7 +30,7 @@ from perception_service.gstreamer.runtime import (  # noqa: E402
 if TYPE_CHECKING:
     from gi.repository import Gst as GstTypes
 
-from .runtime_test_support import (  # noqa: E402
+from .runtime_test_support import (
     PLAYING_PIPELINE,
     create_runtime,
     mock_pipeline_with_failed_first_stop,

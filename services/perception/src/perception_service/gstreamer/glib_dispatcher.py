@@ -11,10 +11,10 @@ import gi
 from loguru import logger
 
 gi.require_version("GLib", "2.0")
-from gi.repository import GLib  # noqa: E402
+from gi.repository import GLib
 
-from perception_service.gstreamer.dispatcher import wait_for_command  # noqa: E402
-from perception_service.gstreamer.errors import (  # noqa: E402
+from perception_service.gstreamer.dispatcher import wait_for_command
+from perception_service.gstreamer.errors import (
     DispatcherUnavailableError,
     DispatcherUsageError,
 )

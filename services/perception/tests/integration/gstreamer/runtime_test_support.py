@@ -10,10 +10,10 @@ import gi
 from perception_service.pipeline_types import PipelineEventSink
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst as GstRuntime  # noqa: E402
+from gi.repository import Gst as GstRuntime
 
-from perception_service.gstreamer.glib_dispatcher import GLibTaskDispatcher  # noqa: E402
-from perception_service.gstreamer.runtime import (  # noqa: E402
+from perception_service.gstreamer.glib_dispatcher import GLibTaskDispatcher
+from perception_service.gstreamer.runtime import (
     GStreamerRuntime,
     ManagedPipeline,
 )

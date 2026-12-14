@@ -5,9 +5,9 @@ import gi
 import pytest
 
 gi.require_version("Gst", "1.0")
-from gi.repository import GLib, Gst  # noqa: E402
+from gi.repository import GLib, Gst
 
-from perception_service.gstreamer.values import (  # noqa: E402
+from perception_service.gstreamer.values import (
     MAX_GSTREAMER_INT,
     MAX_VIDEOCONVERT_DIMENSION,
     contains_nul,

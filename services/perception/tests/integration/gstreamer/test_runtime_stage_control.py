@@ -10,14 +10,14 @@ import gi
 import pytest
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst as GstRuntime  # noqa: E402
+from gi.repository import Gst as GstRuntime
 
-from perception_service.errors import FailedPreconditionError, NotFoundError  # noqa: E402
-from perception_service.gstreamer.runtime import (  # noqa: E402
+from perception_service.errors import FailedPreconditionError, NotFoundError
+from perception_service.gstreamer.runtime import (
     ManagedPipeline,
 )
 
-from .runtime_test_support import (  # noqa: E402
+from .runtime_test_support import (
     create_runtime,
 )
 

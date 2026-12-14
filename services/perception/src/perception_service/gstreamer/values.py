@@ -6,7 +6,7 @@ from typing import Final
 import gi
 
 gi.require_version("Gst", "1.0")
-from gi.repository import GLib, GObject, Gst  # noqa: E402
+from gi.repository import GLib, GObject, Gst
 
 MAX_GSTREAMER_INT: Final = GLib.MAXINT
 MAX_VIDEOCONVERT_DIMENSION: Final = 32_767
