@@ -8,7 +8,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    gstreamer1.0-plugins-base=1.26.2-1+deb13u2 \
+    gstreamer1.0-plugins-base=1.26.2-1+deb13u3 \
     gstreamer1.0-plugins-good=1.26.2-1+deb13u2 \
     gstreamer1.0-tools=1.26.2-2 \
     pipewire=1.4.2-1 \

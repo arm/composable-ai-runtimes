@@ -71,7 +71,7 @@ RUN apt-get update \
     git=1:2.47.3-0+deb13u1 \
     libcairo2-dev=1.18.4-1+b1 \
     libgirepository-2.0-dev=2.84.4-3~deb13u5 \
-    libgstreamer-plugins-base1.0-dev=1.26.2-1+deb13u2 \
+    libgstreamer-plugins-base1.0-dev=1.26.2-1+deb13u3 \
     libgstreamer1.0-dev=1.26.2-2 \
     meson=1.7.0-1 \
     ninja-build=1.12.1-1+b1 \
@@ -167,11 +167,11 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    gir1.2-gst-plugins-base-1.0=1.26.2-1+deb13u2 \
+    gir1.2-gst-plugins-base-1.0=1.26.2-1+deb13u3 \
     gir1.2-gstreamer-1.0=1.26.2-2 \
     gstreamer1.0-nice=0.1.22-1 \
     gstreamer1.0-plugins-bad=1.26.2-3+deb13u3 \
-    gstreamer1.0-plugins-base=1.26.2-1+deb13u2 \
+    gstreamer1.0-plugins-base=1.26.2-1+deb13u3 \
     gstreamer1.0-plugins-good=1.26.2-1+deb13u2 \
     gstreamer1.0-tools=1.26.2-2 \
     libcairo2=1.18.4-1+b1 \
