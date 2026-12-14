@@ -170,27 +170,6 @@ fn bounding_box_mapping_preserves_coordinate_units() {
 }
 
 #[test]
-fn decode_keeps_box_order_across_skipped_payloads() {
-    let mut second = opk::BoxDetectionsT::default();
-    second.schema_minor = 1;
-    let mut envelope = Envelope::new();
-    envelope.add(opk::BoxDetectionsT::default());
-    envelope.add(opk::ClassificationsT::default());
-    envelope.add(second);
-
-    let decoded = PerceptionResult::decode(&envelope.serialize()).unwrap();
-
-    let [
-        PerceptionPayload::BoxDetections(first),
-        PerceptionPayload::BoxDetections(second),
-    ] = decoded.entries()
-    else {
-        panic!("expected only the two box payloads");
-    };
-    assert_eq!((first.schema_minor, second.schema_minor), (0, 1));
-}
-
-#[test]
 fn decode_rejects_unsupported_box_schema_major() {
     let mut payload = opk::BoxDetectionsT::default();
     payload.schema_major = 2;

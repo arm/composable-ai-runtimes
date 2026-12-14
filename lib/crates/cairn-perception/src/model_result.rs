@@ -7,13 +7,13 @@ use open_perception_kit_v1 as open_perception_kit;
 
 #[cfg(not(feature = "opk-sdk-v1"))]
 pub use crate::model_result_types_v0::{
-    BoundingBox, BoxDetection, Classification, ClassificationCandidate, LayerInfo,
+    BoundingBox, BoxDetection, Classification, ClassificationCandidate, Classifications, LayerInfo,
 };
 
 #[cfg(feature = "opk-sdk-v1")]
 pub use crate::model_result_types_v1::{
     BoundingBox, BoxDetection, Classification, ClassificationCandidate, ClassificationKind,
-    CoordinateUnits, ImageSpace, LayerInfo,
+    Classifications, CoordinateUnits, ImageSpace, LayerInfo,
 };
 
 /// Metadata shared by result objects.
@@ -145,34 +145,6 @@ impl From<opk::PersonPresenceT> for PersonPresence {
             object: value.object.map(|nested| (*nested).into()),
             yes_confidence: value.yes_confidence,
             no_confidence: value.no_confidence,
-        }
-    }
-}
-
-/// One classification payload.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct Classifications {
-    pub schema_major: u16,
-    pub schema_minor: u16,
-    pub layer: Option<LayerInfo>,
-    pub classifications: Option<Vec<Classification>>,
-    pub person_presence: Option<Vec<PersonPresence>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::ClassificationsT> for Classifications {
-    fn from(value: opk::ClassificationsT) -> Self {
-        Self {
-            schema_major: value.schema_major,
-            schema_minor: value.schema_minor,
-            layer: value.layer.map(|nested| (*nested).into()),
-            classifications: value
-                .classifications
-                .map(|nested| nested.into_iter().map(Into::into).collect()),
-            person_presence: value
-                .person_presence
-                .map(|nested| nested.into_iter().map(Into::into).collect()),
         }
     }
 }

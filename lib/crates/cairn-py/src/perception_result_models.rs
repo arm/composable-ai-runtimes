@@ -8,13 +8,14 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
 #[cfg(not(feature = "opk-sdk-v1"))]
 pub(super) use crate::perception_result_model_types_v0::{
-    PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate, PyLayerInfo,
+    PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate, PyClassifications,
+    PyLayerInfo,
 };
 
 #[cfg(feature = "opk-sdk-v1")]
 pub(super) use crate::perception_result_model_types_v1::{
     PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate,
-    PyClassificationKind, PyCoordinateUnits, PyImageSpace, PyLayerInfo,
+    PyClassificationKind, PyClassifications, PyCoordinateUnits, PyImageSpace, PyLayerInfo,
 };
 
 /// Metadata shared by result objects.
@@ -244,51 +245,6 @@ impl From<model::PersonPresence> for PyPersonPresence {
             object: object.map(Into::into),
             yes_confidence,
             no_confidence,
-        }
-    }
-}
-
-/// One classification payload.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "Classifications"
-)]
-#[derive(Clone)]
-pub(super) struct PyClassifications {
-    /// Payload schema major version.
-    schema_major: u16,
-    /// Payload schema minor version.
-    schema_minor: u16,
-    /// Metadata for the layer that produced the payload.
-    layer: Option<PyLayerInfo>,
-    /// Object classifications.
-    classifications: Option<Vec<PyClassification>>,
-    /// Person-presence classifications.
-    person_presence: Option<Vec<PyPersonPresence>>,
-}
-
-impl From<model::Classifications> for PyClassifications {
-    fn from(value: model::Classifications) -> Self {
-        let model::Classifications {
-            schema_major,
-            schema_minor,
-            layer,
-            classifications,
-            person_presence,
-        } = value;
-
-        Self {
-            schema_major,
-            schema_minor,
-            layer: layer.map(Into::into),
-            classifications: classifications
-                .map(|nested| nested.into_iter().map(Into::into).collect()),
-            person_presence: person_presence
-                .map(|nested| nested.into_iter().map(Into::into).collect()),
         }
     }
 }

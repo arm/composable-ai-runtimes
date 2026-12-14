@@ -395,6 +395,7 @@ const SUPPORTED_PAYLOAD_SCHEMA_MAJOR: u16 = 1;
 #[cfg(feature = "opk-sdk-v1")]
 struct KnownPayloadIterators<'a> {
     box_detections: open_perception_kit::PayloadIter<'a, opk::BoxDetectionsT>,
+    classifications: open_perception_kit::PayloadIter<'a, opk::ClassificationsT>,
 }
 
 #[cfg(feature = "opk-sdk-v1")]
@@ -403,6 +404,8 @@ impl<'a> KnownPayloadIterators<'a> {
         Self {
             box_detections: envelope
                 .for_each(open_perception_kit::payload::<opk::BoxDetectionsT>()),
+            classifications: envelope
+                .for_each(open_perception_kit::payload::<opk::ClassificationsT>()),
         }
     }
 }
@@ -566,6 +569,12 @@ fn next_typed_payload_v1(
                 (payload.schema_major, payload.schema_minor)
             })
             .map(|payload| PerceptionPayload::BoxDetections(payload.into()))
+        }
+        opk::ClassificationsT::NAME => {
+            next_validated_payload(&mut payloads.classifications, context, |payload| {
+                (payload.schema_major, payload.schema_minor)
+            })
+            .map(|payload| PerceptionPayload::Classifications(payload.into()))
         }
         _ => return None,
     })

@@ -254,3 +254,43 @@ impl From<model::Classification> for PyClassification {
         }
     }
 }
+
+/// One classification payload.
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "Classifications"
+)]
+#[derive(Clone)]
+pub(super) struct PyClassifications {
+    /// Payload schema major version.
+    schema_major: u16,
+    /// Payload schema minor version.
+    schema_minor: u16,
+    /// Metadata for the layer that produced the payload.
+    layer: Option<PyLayerInfo>,
+    /// Object classifications.
+    classifications: Option<Vec<PyClassification>>,
+}
+
+impl From<model::Classifications> for PyClassifications {
+    fn from(value: model::Classifications) -> Self {
+        let model::Classifications {
+            schema_major,
+            schema_minor,
+            layer,
+            classifications,
+        } = value;
+
+        Self {
+            schema_major,
+            schema_minor,
+            layer: layer.map(Into::into),
+            classifications: classifications
+                .map(|nested| nested.into_iter().map(Into::into).collect()),
+        }
+    }
+}

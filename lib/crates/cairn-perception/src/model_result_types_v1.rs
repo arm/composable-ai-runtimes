@@ -173,3 +173,26 @@ impl From<opk::ClassificationT> for Classification {
         }
     }
 }
+
+/// One classification payload.
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct Classifications {
+    pub schema_major: u16,
+    pub schema_minor: u16,
+    pub layer: Option<LayerInfo>,
+    pub classifications: Option<Vec<Classification>>,
+}
+
+impl From<opk::ClassificationsT> for Classifications {
+    fn from(value: opk::ClassificationsT) -> Self {
+        Self {
+            schema_major: value.schema_major,
+            schema_minor: value.schema_minor,
+            layer: value.layer.map(|nested| (*nested).into()),
+            classifications: value
+                .classifications
+                .map(|nested| nested.into_iter().map(Into::into).collect()),
+        }
+    }
+}

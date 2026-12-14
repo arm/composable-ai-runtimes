@@ -3,7 +3,7 @@
 
 use open_perception_kit::fb::open_perception_kit::metadata as opk;
 
-use crate::model_result::{ObjectMetadata, ProducerInfo};
+use crate::model_result::{ObjectMetadata, PersonPresence, ProducerInfo};
 
 /// Metadata describing the layer that produced a result.
 #[allow(missing_docs)]
@@ -108,6 +108,33 @@ impl From<opk::ClassificationT> for Classification {
             object: value.object.map(|nested| (*nested).into()),
             candidates: value
                 .candidates
+                .map(|nested| nested.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+
+/// One classification payload.
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct Classifications {
+    pub schema_major: u16,
+    pub schema_minor: u16,
+    pub layer: Option<LayerInfo>,
+    pub classifications: Option<Vec<Classification>>,
+    pub person_presence: Option<Vec<PersonPresence>>,
+}
+
+impl From<opk::ClassificationsT> for Classifications {
+    fn from(value: opk::ClassificationsT) -> Self {
+        Self {
+            schema_major: value.schema_major,
+            schema_minor: value.schema_minor,
+            layer: value.layer.map(|nested| (*nested).into()),
+            classifications: value
+                .classifications
+                .map(|nested| nested.into_iter().map(Into::into).collect()),
+            person_presence: value
+                .person_presence
                 .map(|nested| nested.into_iter().map(Into::into).collect()),
         }
     }
