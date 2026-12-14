@@ -196,3 +196,61 @@ impl From<opk::ClassificationsT> for Classifications {
         }
     }
 }
+
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct PersonPresenceResult {
+    pub person_present: bool,
+    pub yes_score: Option<f32>,
+    pub no_score: Option<f32>,
+}
+
+impl From<opk::PersonPresenceResultT> for PersonPresenceResult {
+    fn from(value: opk::PersonPresenceResultT) -> Self {
+        Self {
+            person_present: value.person_present,
+            yes_score: value.yes_score,
+            no_score: value.no_score,
+        }
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct PersonPresence {
+    pub object: Option<ObjectMetadata>,
+    pub result: Option<PersonPresenceResult>,
+    pub subject_id: Option<u64>,
+}
+
+impl From<opk::PersonPresenceT> for PersonPresence {
+    fn from(value: opk::PersonPresenceT) -> Self {
+        Self {
+            object: value.object.map(|nested| (*nested).into()),
+            result: value.result.map(|nested| (*nested).into()),
+            subject_id: value.subject_id,
+        }
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct PersonPresences {
+    pub schema_major: u16,
+    pub schema_minor: u16,
+    pub layer: Option<LayerInfo>,
+    pub presences: Option<Vec<PersonPresence>>,
+}
+
+impl From<opk::PersonPresencesT> for PersonPresences {
+    fn from(value: opk::PersonPresencesT) -> Self {
+        Self {
+            schema_major: value.schema_major,
+            schema_minor: value.schema_minor,
+            layer: value.layer.map(|nested| (*nested).into()),
+            presences: value
+                .presences
+                .map(|nested| nested.into_iter().map(Into::into).collect()),
+        }
+    }
+}

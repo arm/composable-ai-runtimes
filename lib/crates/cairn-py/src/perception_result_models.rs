@@ -9,13 +9,14 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 #[cfg(not(feature = "opk-sdk-v1"))]
 pub(super) use crate::perception_result_model_types_v0::{
     PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate, PyClassifications,
-    PyLayerInfo,
+    PyLayerInfo, PyPersonPresence,
 };
 
 #[cfg(feature = "opk-sdk-v1")]
 pub(super) use crate::perception_result_model_types_v1::{
     PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate,
     PyClassificationKind, PyClassifications, PyCoordinateUnits, PyImageSpace, PyLayerInfo,
+    PyPersonPresence, PyPersonPresenceResult, PyPersonPresences,
 };
 
 /// Metadata shared by result objects.
@@ -210,41 +211,6 @@ impl From<model::BoxDetections> for PyBoxDetections {
             schema_minor,
             layer: layer.map(Into::into),
             detections: detections.map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-/// Person-presence probabilities associated with one object.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "PersonPresence"
-)]
-#[derive(Clone)]
-pub(super) struct PyPersonPresence {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Confidence that the object represents a person.
-    yes_confidence: f32,
-    /// Confidence that the object does not represent a person.
-    no_confidence: f32,
-}
-
-impl From<model::PersonPresence> for PyPersonPresence {
-    fn from(value: model::PersonPresence) -> Self {
-        let model::PersonPresence {
-            object,
-            yes_confidence,
-            no_confidence,
-        } = value;
-
-        Self {
-            object: object.map(Into::into),
-            yes_confidence,
-            no_confidence,
         }
     }
 }
@@ -1118,6 +1084,10 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyImageSpace>()?;
     #[cfg(feature = "opk-sdk-v1")]
     module.add_class::<PyCoordinateUnits>()?;
+    #[cfg(feature = "opk-sdk-v1")]
+    module.add_class::<PyPersonPresenceResult>()?;
+    #[cfg(feature = "opk-sdk-v1")]
+    module.add_class::<PyPersonPresences>()?;
     #[cfg(feature = "opk-sdk-v1")]
     module.add_class::<PyClassificationKind>()?;
     module.add_class::<PyBoundingBox>()?;

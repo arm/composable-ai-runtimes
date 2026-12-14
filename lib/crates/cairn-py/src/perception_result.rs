@@ -8,6 +8,8 @@ use pyo3::{Bound, Py, PyAny, PyErr, PyResult, Python, pyclass, pymethods};
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 use pyo3_stub_gen::runtime::PyModuleTypeAliasExt;
 
+#[cfg(feature = "opk-sdk-v1")]
+use crate::perception_result_models::PyPersonPresences;
 use crate::perception_result_models::{
     PyBoxDetections, PyClassifications, PyFrameContext, PyInstanceSegmentationMasks,
     PyObjectEmbeddings, PyObjectTracks, PyPerformanceOverlay, PyPoseEstimations,
@@ -291,6 +293,10 @@ fn bind_entry(py: Python<'_>, entry: model::PerceptionPayload) -> PyResult<Py<Py
             },
         )?
         .into_any()),
+        #[cfg(feature = "opk-sdk-v1")]
+        model::PerceptionPayload::PersonPresences(value) => {
+            Ok(Py::new(py, PyPersonPresences::from(value))?.into_any())
+        }
     }
 }
 
@@ -351,6 +357,7 @@ fn result_error(py: Python<'_>, error: model::PerceptionResultError) -> PyResult
     Ok(exception)
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 pyo3_stub_gen::type_alias!(
     "cairn.perception",
     PerceptionPayload = PyBoxDetections
@@ -366,6 +373,18 @@ pyo3_stub_gen::type_alias!(
         | PyTurnDetections
         | PySegmentationMasks
         | PyTrackTraces
+        | PyExternalPayload
+        | PyUnknownPayload
+        | PyMalformedKnownPayload,
+    "A decoded or preserved Perception result entry."
+);
+
+#[cfg(feature = "opk-sdk-v1")]
+pyo3_stub_gen::type_alias!(
+    "cairn.perception",
+    PerceptionPayload = PyBoxDetections
+        | PyClassifications
+        | PyPersonPresences
         | PyExternalPayload
         | PyUnknownPayload
         | PyMalformedKnownPayload,

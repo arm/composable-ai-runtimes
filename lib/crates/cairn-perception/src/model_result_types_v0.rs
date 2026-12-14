@@ -3,7 +3,7 @@
 
 use open_perception_kit::fb::open_perception_kit::metadata as opk;
 
-use crate::model_result::{ObjectMetadata, PersonPresence, ProducerInfo};
+use crate::model_result::{ObjectMetadata, ProducerInfo};
 
 /// Metadata describing the layer that produced a result.
 #[allow(missing_docs)]
@@ -136,6 +136,25 @@ impl From<opk::ClassificationsT> for Classifications {
             person_presence: value
                 .person_presence
                 .map(|nested| nested.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+
+/// Person-presence probabilities associated with one object.
+#[allow(missing_docs)]
+#[derive(Debug)]
+pub struct PersonPresence {
+    pub object: Option<ObjectMetadata>,
+    pub yes_confidence: f32,
+    pub no_confidence: f32,
+}
+
+impl From<opk::PersonPresenceT> for PersonPresence {
+    fn from(value: opk::PersonPresenceT) -> Self {
+        Self {
+            object: value.object.map(|nested| (*nested).into()),
+            yes_confidence: value.yes_confidence,
+            no_confidence: value.no_confidence,
         }
     }
 }

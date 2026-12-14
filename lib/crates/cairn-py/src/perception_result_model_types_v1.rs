@@ -294,3 +294,83 @@ impl From<model::Classifications> for PyClassifications {
         }
     }
 }
+
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "PersonPresenceResult"
+)]
+#[derive(Clone)]
+pub(super) struct PyPersonPresenceResult {
+    person_present: bool,
+    yes_score: Option<f32>,
+    no_score: Option<f32>,
+}
+
+impl From<model::PersonPresenceResult> for PyPersonPresenceResult {
+    fn from(value: model::PersonPresenceResult) -> Self {
+        Self {
+            person_present: value.person_present,
+            yes_score: value.yes_score,
+            no_score: value.no_score,
+        }
+    }
+}
+
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "PersonPresence"
+)]
+#[derive(Clone)]
+pub(super) struct PyPersonPresence {
+    /// Metadata for the associated object.
+    object: Option<PyObjectMetadata>,
+    result: Option<PyPersonPresenceResult>,
+    subject_id: Option<u64>,
+}
+
+impl From<model::PersonPresence> for PyPersonPresence {
+    fn from(value: model::PersonPresence) -> Self {
+        Self {
+            object: value.object.map(Into::into),
+            result: value.result.map(Into::into),
+            subject_id: value.subject_id,
+        }
+    }
+}
+
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "PersonPresences"
+)]
+#[derive(Clone)]
+pub(super) struct PyPersonPresences {
+    schema_major: u16,
+    schema_minor: u16,
+    layer: Option<PyLayerInfo>,
+    presences: Option<Vec<PyPersonPresence>>,
+}
+
+impl From<model::PersonPresences> for PyPersonPresences {
+    fn from(value: model::PersonPresences) -> Self {
+        Self {
+            schema_major: value.schema_major,
+            schema_minor: value.schema_minor,
+            layer: value.layer.map(Into::into),
+            presences: value
+                .presences
+                .map(|nested| nested.into_iter().map(Into::into).collect()),
+        }
+    }
+}

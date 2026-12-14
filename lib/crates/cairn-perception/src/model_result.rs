@@ -8,12 +8,14 @@ use open_perception_kit_v1 as open_perception_kit;
 #[cfg(not(feature = "opk-sdk-v1"))]
 pub use crate::model_result_types_v0::{
     BoundingBox, BoxDetection, Classification, ClassificationCandidate, Classifications, LayerInfo,
+    PersonPresence,
 };
 
 #[cfg(feature = "opk-sdk-v1")]
 pub use crate::model_result_types_v1::{
     BoundingBox, BoxDetection, Classification, ClassificationCandidate, ClassificationKind,
-    Classifications, CoordinateUnits, ImageSpace, LayerInfo,
+    Classifications, CoordinateUnits, ImageSpace, LayerInfo, PersonPresence, PersonPresenceResult,
+    PersonPresences,
 };
 
 /// Metadata shared by result objects.
@@ -125,26 +127,6 @@ impl From<opk::BoxDetectionsT> for BoxDetections {
             detections: value
                 .detections
                 .map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-/// Person-presence probabilities associated with one object.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct PersonPresence {
-    pub object: Option<ObjectMetadata>,
-    pub yes_confidence: f32,
-    pub no_confidence: f32,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::PersonPresenceT> for PersonPresence {
-    fn from(value: opk::PersonPresenceT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            yes_confidence: value.yes_confidence,
-            no_confidence: value.no_confidence,
         }
     }
 }

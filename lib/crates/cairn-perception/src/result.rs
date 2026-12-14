@@ -8,12 +8,6 @@ use open_perception_kit::{EntryRef, NativePayload, ProducerIdentityStatus};
 #[cfg(feature = "opk-sdk-v1")]
 use open_perception_kit_v1 as open_perception_kit;
 
-#[cfg(feature = "opk-sdk-v1")]
-pub use crate::model_result::ClassificationKind;
-#[cfg(feature = "opk-sdk-v1")]
-pub use crate::model_result::CoordinateUnits;
-#[cfg(feature = "opk-sdk-v1")]
-pub use crate::model_result::ImageSpace;
 pub use crate::model_result::{
     AudioFrameContext, BitmapData, BoundingBox, BoxDetection, BoxDetections, Classification,
     ClassificationCandidate, Classifications, FrameContext, InstanceSegmentationMask,
@@ -22,6 +16,10 @@ pub use crate::model_result::{
     PoseEstimations, ProducerInfo, SegmentationMask, SegmentationMasks, SemanticSegmentationMask,
     SemanticSegmentationMasks, TrackTrace, TrackTraces, TurnDetection, TurnDetections,
     VideoFrameContext, VoiceActivityDetection, VoiceActivityDetections,
+};
+#[cfg(feature = "opk-sdk-v1")]
+pub use crate::model_result::{
+    ClassificationKind, CoordinateUnits, ImageSpace, PersonPresenceResult, PersonPresences,
 };
 
 /// A decoded result from a Perception session's results topic.
@@ -195,6 +193,9 @@ pub enum PerceptionPayload {
     Unknown(UnknownPayload),
     /// A recognized payload whose body could not be decoded, retained losslessly.
     MalformedKnown(MalformedKnownPayload),
+    /// Person-presence observations with per-subject decisions and optional raw model scores.
+    #[cfg(feature = "opk-sdk-v1")]
+    PersonPresences(PersonPresences),
 }
 
 /// Application-defined opaque payload using OPK's reserved external-ID range.
@@ -396,6 +397,7 @@ const SUPPORTED_PAYLOAD_SCHEMA_MAJOR: u16 = 1;
 struct KnownPayloadIterators<'a> {
     box_detections: open_perception_kit::PayloadIter<'a, opk::BoxDetectionsT>,
     classifications: open_perception_kit::PayloadIter<'a, opk::ClassificationsT>,
+    person_presences: open_perception_kit::PayloadIter<'a, opk::PersonPresencesT>,
 }
 
 #[cfg(feature = "opk-sdk-v1")]
@@ -406,6 +408,8 @@ impl<'a> KnownPayloadIterators<'a> {
                 .for_each(open_perception_kit::payload::<opk::BoxDetectionsT>()),
             classifications: envelope
                 .for_each(open_perception_kit::payload::<opk::ClassificationsT>()),
+            person_presences: envelope
+                .for_each(open_perception_kit::payload::<opk::PersonPresencesT>()),
         }
     }
 }
@@ -575,6 +579,12 @@ fn next_typed_payload_v1(
                 (payload.schema_major, payload.schema_minor)
             })
             .map(|payload| PerceptionPayload::Classifications(payload.into()))
+        }
+        opk::PersonPresencesT::NAME => {
+            next_validated_payload(&mut payloads.person_presences, context, |payload| {
+                (payload.schema_major, payload.schema_minor)
+            })
+            .map(|payload| PerceptionPayload::PersonPresences(payload.into()))
         }
         _ => return None,
     })

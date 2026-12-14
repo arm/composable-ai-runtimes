@@ -5,7 +5,7 @@ use cairn::perception::result as model;
 use pyo3::pyclass;
 use pyo3_stub_gen::derive::gen_stub_pyclass;
 
-use crate::perception_result_models::{PyObjectMetadata, PyPersonPresence, PyProducerInfo};
+use crate::perception_result_models::{PyObjectMetadata, PyProducerInfo};
 
 /// Metadata describing the layer that produced a result.
 #[gen_stub_pyclass]
@@ -254,6 +254,35 @@ impl From<model::Classifications> for PyClassifications {
                 .map(|nested| nested.into_iter().map(Into::into).collect()),
             person_presence: person_presence
                 .map(|nested| nested.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+
+/// Person-presence probabilities associated with one object.
+#[gen_stub_pyclass]
+#[pyclass(
+    frozen,
+    get_all,
+    skip_from_py_object,
+    module = "cairn.perception",
+    name = "PersonPresence"
+)]
+#[derive(Clone)]
+pub(super) struct PyPersonPresence {
+    /// Metadata for the associated object.
+    object: Option<PyObjectMetadata>,
+    /// Confidence that the object represents a person.
+    yes_confidence: f32,
+    /// Confidence that the object does not represent a person.
+    no_confidence: f32,
+}
+
+impl From<model::PersonPresence> for PyPersonPresence {
+    fn from(value: model::PersonPresence) -> Self {
+        Self {
+            object: value.object.map(Into::into),
+            yes_confidence: value.yes_confidence,
+            no_confidence: value.no_confidence,
         }
     }
 }
