@@ -170,7 +170,7 @@ RUN apt-get update \
     gir1.2-gst-plugins-base-1.0=1.26.2-1+deb13u3 \
     gir1.2-gstreamer-1.0=1.26.2-2 \
     gstreamer1.0-nice=0.1.22-1 \
-    gstreamer1.0-plugins-bad=1.26.2-3+deb13u3 \
+    gstreamer1.0-plugins-bad=1.26.2-3+deb13u4 \
     gstreamer1.0-plugins-base=1.26.2-1+deb13u3 \
     gstreamer1.0-plugins-good=1.26.2-1+deb13u2 \
     gstreamer1.0-tools=1.26.2-2 \
