@@ -5,10 +5,7 @@ use super::parameters::{
     AudioStreamFormat, DeviceStreamFormat, FrameRate, Resolution, StreamFormat, StreamFormatFilter,
 };
 use super::service::media::media_service_server::MediaService;
-use super::service::{
-    MediaApiService, MediaServiceProvider, map_snapshot_error, media,
-    validate_stream_configuration_request,
-};
+use super::service::{MediaApiService, MediaServiceProvider, map_snapshot_error, media};
 use super::snapshot::SnapshotError;
 use crate::device::{Device, DeviceType};
 use tonic::{Code, Request};
@@ -109,7 +106,7 @@ fn map_snapshot_error_returns_not_found_status() {
     let status = map_snapshot_error(SnapshotError::NotFound(52));
 
     assert_eq!(status.code(), Code::NotFound);
-    assert_eq!(status.message(), "camera 52 was not found");
+    assert_eq!(status.message(), "device 52 was not found");
 }
 
 #[tokio::test]
@@ -167,19 +164,6 @@ async fn list_devices_with_empty_request_returns_all_device_identities_and_types
     );
 }
 
-#[test]
-fn validate_stream_configuration_request_rejects_zero_camera_id() {
-    let request = media::StreamConfigurationRequest {
-        camera_id: 0,
-        format: None,
-    };
-
-    let error = validate_stream_configuration_request(&request).unwrap_err();
-
-    assert_eq!(error.code(), Code::InvalidArgument);
-    assert_eq!(error.message(), "camera_id must be greater than zero");
-}
-
 #[tokio::test]
 async fn list_devices_rejects_unknown_types_before_querying_provider() {
     let service = MediaApiService {
@@ -235,149 +219,6 @@ async fn list_devices_maps_snapshot_panic_to_unavailable() {
     assert!(error.message().starts_with("device listing task failed:"));
 }
 
-#[tokio::test]
-async fn list_cameras_returns_camera_identities() {
-    let service = MediaApiService {
-        provider: MediaServiceProvider {
-            list_devices: |filter| {
-                assert_eq!(filter, Some(DeviceType::Camera));
-                Ok(vec![
-                    Device {
-                        node_id: 7,
-                        object_serial: 4_294_967_303,
-                        name: "front-door".to_string(),
-                        device_type: DeviceType::Camera,
-                    },
-                    Device {
-                        node_id: 8,
-                        object_serial: 4_294_967_304,
-                        name: "loading-bay".to_string(),
-                        device_type: DeviceType::Camera,
-                    },
-                ])
-            },
-            ..Default::default()
-        },
-    };
-
-    let cameras = service
-        .list_cameras(Request::new(media::ListRequest {}))
-        .await
-        .expect("listing should succeed")
-        .into_inner()
-        .cameras;
-
-    assert_eq!(
-        cameras
-            .into_iter()
-            .map(|camera| (camera.id, camera.name))
-            .collect::<Vec<_>>(),
-        vec![
-            (4_294_967_303, "front-door".to_string()),
-            (4_294_967_304, "loading-bay".to_string()),
-        ]
-    );
-}
-
-#[tokio::test]
-async fn list_cameras_maps_snapshot_error_to_unavailable() {
-    let service = MediaApiService {
-        provider: MediaServiceProvider {
-            list_devices: |_| Err(SnapshotError::Unavailable("PipeWire disconnected".into())),
-            ..Default::default()
-        },
-    };
-
-    let error = service
-        .list_cameras(Request::new(media::ListRequest {}))
-        .await
-        .expect_err("provider failure should reach the caller");
-
-    assert_eq!(error.code(), Code::Unavailable);
-    assert_eq!(error.message(), "PipeWire disconnected");
-}
-
-#[tokio::test]
-async fn list_cameras_maps_blocking_task_panic_to_unavailable() {
-    let service = MediaApiService {
-        provider: MediaServiceProvider {
-            list_devices: |_| panic!("snapshot task panicked"),
-            ..Default::default()
-        },
-    };
-
-    let error = service
-        .list_cameras(Request::new(media::ListRequest {}))
-        .await
-        .expect_err("task failure should reach the caller");
-
-    assert_eq!(error.code(), Code::Unavailable);
-    assert!(error.message().starts_with("camera listing task failed:"));
-}
-
-#[test]
-fn validate_stream_configuration_request_rejects_zero_resolution_dimension() {
-    let request = media::StreamConfigurationRequest {
-        camera_id: 52,
-        format: Some(media::StreamFormat {
-            resolution: Some(media::Resolution {
-                width: 0,
-                height: 1080,
-            }),
-            pixel_format: String::new(),
-            frame_rate: None,
-        }),
-    };
-
-    let error = validate_stream_configuration_request(&request).unwrap_err();
-
-    assert_eq!(error.code(), Code::InvalidArgument);
-    assert_eq!(
-        error.message(),
-        "resolution width and height must be greater than zero"
-    );
-}
-
-#[test]
-fn validate_stream_configuration_request_rejects_zero_frame_rate_value() {
-    let request = media::StreamConfigurationRequest {
-        camera_id: 52,
-        format: Some(media::StreamFormat {
-            resolution: None,
-            pixel_format: String::new(),
-            frame_rate: Some(media::FrameRate {
-                numerator: 30,
-                denominator: 0,
-            }),
-        }),
-    };
-
-    let error = validate_stream_configuration_request(&request).unwrap_err();
-
-    assert_eq!(error.code(), Code::InvalidArgument);
-    assert_eq!(
-        error.message(),
-        "frame rate numerator and denominator must be greater than zero"
-    );
-}
-
-#[test]
-fn validate_stream_configuration_request_rejects_invalid_pixel_format() {
-    let request = media::StreamConfigurationRequest {
-        camera_id: 52,
-        format: Some(media::StreamFormat {
-            resolution: None,
-            pixel_format: "RGB 24".to_string(),
-            frame_rate: None,
-        }),
-    };
-
-    let error = validate_stream_configuration_request(&request).unwrap_err();
-
-    assert_eq!(error.code(), Code::InvalidArgument);
-    assert_eq!(error.message(), "pixel_format contains invalid characters");
-}
-
 #[test]
 fn stream_format_converts_to_grpc_stream_format() {
     let format = StreamFormat {
@@ -406,21 +247,6 @@ fn stream_format_converts_to_grpc_stream_format() {
     };
 
     assert_eq!(actual, expected);
-}
-
-#[test]
-fn device_converts_to_grpc_camera() {
-    let snapshot = Device {
-        node_id: 11,
-        object_serial: 7,
-        name: "front".to_string(),
-        device_type: DeviceType::Camera,
-    };
-
-    let camera = media::Camera::from(snapshot);
-
-    assert_eq!(camera.id, 7);
-    assert_eq!(camera.name, "front");
 }
 
 #[tokio::test]
@@ -545,35 +371,66 @@ async fn get_device_stream_configurations_rejects_zero_id_before_lookup() {
     assert!(!PROVIDER_CALLED.load(Ordering::Relaxed));
 }
 
-#[tokio::test]
-async fn get_device_stream_configurations_rejects_invalid_filter_before_lookup() {
+async fn assert_invalid_video_filter(filter: media::StreamFormat, expected_message: &str) {
     use media::device_stream_configuration_request::Filter;
-    use std::sync::atomic::{AtomicBool, Ordering};
 
-    static PROVIDER_CALLED: AtomicBool = AtomicBool::new(false);
     let service = MediaApiService {
         provider: MediaServiceProvider {
-            list_device_stream_formats: |device_id, _| {
-                PROVIDER_CALLED.store(true, Ordering::Relaxed);
-                Ok((device_id, Vec::new()))
-            },
+            list_device_stream_formats: |_, _| panic!("invalid filters must not query PipeWire"),
             ..Default::default()
         },
     };
     let request = media::DeviceStreamConfigurationRequest {
         device_id: VIDEO_DEVICE_ID,
-        filter: Some(Filter::VideoFormat(media::StreamFormat {
-            pixel_format: "RGB 24".into(),
-            ..Default::default()
-        })),
+        filter: Some(Filter::VideoFormat(filter)),
     };
     let error = service
         .get_device_stream_configurations(Request::new(request))
         .await
         .unwrap_err();
     assert_eq!(error.code(), Code::InvalidArgument);
-    assert_eq!(error.message(), "pixel_format contains invalid characters");
-    assert!(!PROVIDER_CALLED.load(Ordering::Relaxed));
+    assert_eq!(error.message(), expected_message);
+}
+
+#[tokio::test]
+async fn get_device_stream_configurations_rejects_invalid_pixel_format() {
+    let filter = media::StreamFormat {
+        pixel_format: "RGB 24".into(),
+        ..Default::default()
+    };
+    assert_invalid_video_filter(filter, "pixel_format contains invalid characters").await;
+}
+
+#[tokio::test]
+async fn get_device_stream_configurations_rejects_zero_resolution_width() {
+    let filter = media::StreamFormat {
+        resolution: Some(media::Resolution {
+            width: 0,
+            height: 1080,
+        }),
+        ..Default::default()
+    };
+    assert_invalid_video_filter(
+        filter,
+        "resolution width and height must be greater than zero",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn get_device_stream_configurations_rejects_zero_frame_rate_denominator() {
+    let filter = media::StreamFormat {
+        frame_rate: Some(media::FrameRate {
+            numerator: 30,
+            denominator: 0,
+        }),
+        ..Default::default()
+    };
+    assert_invalid_video_filter(
+        filter,
+        "frame rate numerator and denominator must be greater than zero",
+    )
+    .await;
 }
 
 #[tokio::test]

@@ -26,7 +26,7 @@ dev = [
 
 [tool.ruff]
 extend = "../pyproject.toml"
-extend-exclude = ["python/cairn/**/*.pyi"]
+extend-exclude = ["python/cairn/**/*.pyi", "tests/generated/"]
 
 [tool.pytest.ini_options]
 markers = ["e2e: tests that deploy the containerized Perception service"]

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::snapshot::{
-    SnapshotError, SnapshotState, append_device, camera_lookup_error, is_pending_sync_complete,
+    SnapshotError, SnapshotState, append_device, device_lookup_error, is_pending_sync_complete,
 };
 use crate::device::{Device, DeviceType};
 use pipewire as pw;
@@ -16,20 +16,20 @@ fn snapshot_error_displays_message() {
 }
 
 #[test]
-fn camera_lookup_error_returns_unavailable_for_bind_failure() {
-    let error = camera_lookup_error(52, Some("bind failed".to_string()));
+fn device_lookup_error_returns_unavailable_for_bind_failure() {
+    let error = device_lookup_error(52, Some("bind failed".to_string()));
 
     assert_eq!(
         error,
         SnapshotError::Unavailable(
-            "failed to bind camera 52 PipeWire node: bind failed".to_string()
+            "failed to bind device 52 PipeWire node: bind failed".to_string()
         )
     );
 }
 
 #[test]
-fn camera_lookup_error_returns_not_found_when_camera_is_absent() {
-    let error = camera_lookup_error(52, None);
+fn device_lookup_error_returns_not_found_when_device_is_absent() {
+    let error = device_lookup_error(52, None);
 
     assert_eq!(error, SnapshotError::NotFound(52));
 }

@@ -102,32 +102,6 @@ pub struct AudioFormat {
     #[prost(bool, tag = "5")]
     pub interleaved: bool,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct ListRequest {}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct ListCamerasResponse {
-    #[prost(message, repeated, tag = "1")]
-    pub cameras: ::prost::alloc::vec::Vec<Camera>,
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct Camera {
-    #[prost(uint64, tag = "1")]
-    pub id: u64,
-    #[prost(string, tag = "2")]
-    pub name: ::prost::alloc::string::String,
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct StreamConfigurationRequest {
-    #[prost(uint64, tag = "1")]
-    pub camera_id: u64,
-    #[prost(message, optional, tag = "2")]
-    pub format: ::core::option::Option<StreamFormat>,
-}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct StreamConfigurationResponse {
-    #[prost(message, repeated, tag = "1")]
-    pub configurations: ::prost::alloc::vec::Vec<StreamConfiguration>,
-}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum DeviceType {
@@ -301,59 +275,6 @@ pub mod media_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
-        pub async fn list_cameras(
-            &mut self,
-            request: impl tonic::IntoRequest<super::ListRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::ListCamerasResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/cairn.media.v1.MediaService/ListCameras",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(GrpcMethod::new("cairn.media.v1.MediaService", "ListCameras"));
-            self.inner.unary(req, path, codec).await
-        }
-        pub async fn get_stream_configurations(
-            &mut self,
-            request: impl tonic::IntoRequest<super::StreamConfigurationRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::StreamConfigurationResponse>,
-            tonic::Status,
-        > {
-            self.inner
-                .ready()
-                .await
-                .map_err(|e| {
-                    tonic::Status::unknown(
-                        format!("Service was not ready: {}", e.into()),
-                    )
-                })?;
-            let codec = tonic_prost::ProstCodec::default();
-            let path = http::uri::PathAndQuery::from_static(
-                "/cairn.media.v1.MediaService/get_stream_configurations",
-            );
-            let mut req = request.into_request();
-            req.extensions_mut()
-                .insert(
-                    GrpcMethod::new(
-                        "cairn.media.v1.MediaService",
-                        "get_stream_configurations",
-                    ),
-                );
-            self.inner.unary(req, path, codec).await
-        }
     }
 }
 /// Generated server implementations.
@@ -381,20 +302,6 @@ pub mod media_service_server {
             request: tonic::Request<super::DeviceStreamConfigurationRequest>,
         ) -> std::result::Result<
             tonic::Response<super::DeviceStreamConfigurationResponse>,
-            tonic::Status,
-        >;
-        async fn list_cameras(
-            &self,
-            request: tonic::Request<super::ListRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::ListCamerasResponse>,
-            tonic::Status,
-        >;
-        async fn get_stream_configurations(
-            &self,
-            request: tonic::Request<super::StreamConfigurationRequest>,
-        ) -> std::result::Result<
-            tonic::Response<super::StreamConfigurationResponse>,
             tonic::Status,
         >;
     }
@@ -556,98 +463,6 @@ pub mod media_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = GetDeviceStreamConfigurationsSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/cairn.media.v1.MediaService/ListCameras" => {
-                    #[allow(non_camel_case_types)]
-                    struct ListCamerasSvc<T: MediaService>(pub Arc<T>);
-                    impl<T: MediaService> tonic::server::UnaryService<super::ListRequest>
-                    for ListCamerasSvc<T> {
-                        type Response = super::ListCamerasResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::ListRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as MediaService>::list_cameras(&inner, request).await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = ListCamerasSvc(inner);
-                        let codec = tonic_prost::ProstCodec::default();
-                        let mut grpc = tonic::server::Grpc::new(codec)
-                            .apply_compression_config(
-                                accept_compression_encodings,
-                                send_compression_encodings,
-                            )
-                            .apply_max_message_size_config(
-                                max_decoding_message_size,
-                                max_encoding_message_size,
-                            );
-                        let res = grpc.unary(method, req).await;
-                        Ok(res)
-                    };
-                    Box::pin(fut)
-                }
-                "/cairn.media.v1.MediaService/get_stream_configurations" => {
-                    #[allow(non_camel_case_types)]
-                    struct get_stream_configurationsSvc<T: MediaService>(pub Arc<T>);
-                    impl<
-                        T: MediaService,
-                    > tonic::server::UnaryService<super::StreamConfigurationRequest>
-                    for get_stream_configurationsSvc<T> {
-                        type Response = super::StreamConfigurationResponse;
-                        type Future = BoxFuture<
-                            tonic::Response<Self::Response>,
-                            tonic::Status,
-                        >;
-                        fn call(
-                            &mut self,
-                            request: tonic::Request<super::StreamConfigurationRequest>,
-                        ) -> Self::Future {
-                            let inner = Arc::clone(&self.0);
-                            let fut = async move {
-                                <T as MediaService>::get_stream_configurations(
-                                        &inner,
-                                        request,
-                                    )
-                                    .await
-                            };
-                            Box::pin(fut)
-                        }
-                    }
-                    let accept_compression_encodings = self.accept_compression_encodings;
-                    let send_compression_encodings = self.send_compression_encodings;
-                    let max_decoding_message_size = self.max_decoding_message_size;
-                    let max_encoding_message_size = self.max_encoding_message_size;
-                    let inner = self.inner.clone();
-                    let fut = async move {
-                        let method = get_stream_configurationsSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

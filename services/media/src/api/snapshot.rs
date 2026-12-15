@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::api::parameters::{DeviceStreamFormat, StreamFormat, StreamFormatFilter};
+use crate::api::parameters::{DeviceStreamFormat, StreamFormatFilter};
 use crate::api::stream_format_collector::StreamFormatCollector;
 use crate::device::{Device, DeviceType};
 use crate::helpers::should_include_device;
@@ -30,7 +30,7 @@ pub enum SnapshotError {
 impl std::fmt::Display for SnapshotError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotFound(camera_id) => write!(f, "camera {camera_id} was not found"),
+            Self::NotFound(device_id) => write!(f, "device {device_id} was not found"),
             Self::VideoFilterOnAudioDevice => {
                 f.write_str("video filters are only supported for cameras")
             }
@@ -70,22 +70,6 @@ pub(crate) fn list_devices(device_type: Option<DeviceType>) -> Result<Vec<Device
         SNAPSHOT_TIMEOUT,
     )?;
     Ok(state.borrow_mut().take_devices())
-}
-
-pub(crate) fn list_camera_formats(
-    camera_id: u64,
-    filter: Option<StreamFormatFilter>,
-) -> Result<(u64, Vec<StreamFormat>), SnapshotError> {
-    let pipewire = create_pipewire_client()?;
-    let (node, device_type) = find_device_node(&pipewire, camera_id)?;
-    let formats = collect_stream_formats(&pipewire, node, device_type, filter)?
-        .into_iter()
-        .filter_map(|format| match format {
-            DeviceStreamFormat::Video(format) => Some(format),
-            DeviceStreamFormat::Audio(_) => None,
-        })
-        .collect();
-    Ok((camera_id, formats))
 }
 
 pub(crate) fn list_device_stream_formats(
@@ -144,7 +128,7 @@ fn find_device_node(
     selected_node
         .borrow_mut()
         .take()
-        .ok_or_else(|| camera_lookup_error(device_id, bind_error.borrow_mut().take()))
+        .ok_or_else(|| device_lookup_error(device_id, bind_error.borrow_mut().take()))
 }
 
 fn collect_stream_formats(
@@ -303,12 +287,12 @@ pub(crate) fn is_pending_sync_complete(
     id == pw::core::PW_ID_CORE && seq == pending
 }
 
-pub(super) fn camera_lookup_error(camera_id: u64, bind_error: Option<String>) -> SnapshotError {
+pub(super) fn device_lookup_error(device_id: u64, bind_error: Option<String>) -> SnapshotError {
     match bind_error {
         Some(err) => unavailable(format!(
-            "failed to bind camera {camera_id} PipeWire node: {err}"
+            "failed to bind device {device_id} PipeWire node: {err}"
         )),
-        None => SnapshotError::NotFound(camera_id),
+        None => SnapshotError::NotFound(device_id),
     }
 }
 

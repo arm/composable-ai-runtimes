@@ -5,8 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Media Service
 
-The Media Service discovers connected cameras and their stream formats, making
-them available.
+The Media Service uses PipeWire to discover connected devices and report their supported stream formats.
 
 ## Building and Dependencies
 
@@ -34,7 +33,9 @@ cargo build --bin notifications
 
 ## Running
 
-Logs are labeled by source, such as `api` or `notifications`, and `RUST_LOG` controls the tracing filter. API request logs include request context, and notification logs include structured camera, publish, and Redis reconnect fields.
+Logs are labeled by source, such as `api` or `notifications`, and `RUST_LOG`
+controls the tracing filter. API logs include request context. Notification
+logs include device details, publish results, and Redis reconnect attempts.
 
 ### API
 
@@ -56,18 +57,19 @@ Or set `CAIRN_MEDIA_API_LISTEN_ADDR`:
 CAIRN_MEDIA_API_LISTEN_ADDR=127.0.0.1:50052 cargo run --bin api
 ```
 
-The `ListCameras` endpoint returns only camera IDs and names from a fresh PipeWire
-registry snapshot. It does not query format parameters. If PipeWire is unavailable
-or the snapshot cannot be completed, the API returns `UNAVAILABLE`.
+`ListDevices` returns a list of available cameras, microphones, and speakers.
 
-The `supported_formats` camera metadata field has been removed. Use
-`get_stream_configurations` with a camera ID to discover resolution, pixel-format,
-and frame-rate combinations, optionally filtered by the requested format. Format
-collection failures are reported by this endpoint, independently of camera listing.
+To query a device's formats, call `GetDeviceStreamConfigurations` with
+`device_id` set to the `id` returned by `ListDevices`. Format discovery can
+fail even when `ListDevices` succeeds.
 
-The API supports standard gRPC health checks. The default health check reports
-`SERVING` when the API is accepting requests; it does not check PipeWire or
-camera availability.
+- Cameras return `video_format` with resolution, pixel format, and frame rate.
+  Set `video_format` in the request to filter camera configurations.
+- Microphones and speakers return `audio_format` with sample rate, channel count,
+  sample format, channel layout, and interleaving.
+
+The default gRPC health check reports `SERVING` when the API accepts requests.
+It does not check PipeWire or device availability.
 
 ### Notifications
 
@@ -86,7 +88,7 @@ optional overrides:
 - `PWC_REDIS_CHANNEL_EVENTS`
 - `PWC_REDIS_PASSWORD`
 
-Camera event publishing is best effort: failed events are logged but not retried.
+Device event publishing is best effort: failed events are logged but not retried.
 
 ### Container
 

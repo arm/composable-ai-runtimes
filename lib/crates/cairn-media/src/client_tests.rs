@@ -158,20 +158,6 @@ impl ProtoMediaService for MockMediaService {
             }],
         }))
     }
-
-    async fn get_stream_configurations(
-        &self,
-        _request: Request<media::StreamConfigurationRequest>,
-    ) -> Result<Response<media::StreamConfigurationResponse>, Status> {
-        Err(Status::unimplemented("tests use device configurations"))
-    }
-
-    async fn list_cameras(
-        &self,
-        _request: Request<media::ListRequest>,
-    ) -> Result<Response<media::ListCamerasResponse>, Status> {
-        Err(Status::unimplemented("tests use device discovery"))
-    }
 }
 
 struct MockServerHandle {

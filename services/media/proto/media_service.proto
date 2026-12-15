@@ -10,9 +10,6 @@ import public "cairn/media/v1/stream_configuration.proto";
 service MediaService {
   rpc ListDevices (ListDevicesRequest) returns (ListDevicesResponse);
   rpc GetDeviceStreamConfigurations (DeviceStreamConfigurationRequest) returns (DeviceStreamConfigurationResponse);
-
-  rpc ListCameras (ListRequest) returns (ListCamerasResponse);
-  rpc get_stream_configurations(StreamConfigurationRequest) returns (StreamConfigurationResponse);
 }
 
 enum DeviceType {
@@ -61,24 +58,4 @@ message AudioFormat {
   string sample_format = 3;
   repeated string channel_layout = 4;
   bool interleaved = 5;
-}
-
-message ListRequest {}
-
-message ListCamerasResponse {
-  repeated Camera cameras = 1;
-}
-
-message Camera {
-  uint64 id = 1;
-  string name = 2;
-}
-
-message StreamConfigurationRequest {
-  uint64 camera_id = 1;
-  StreamFormat format = 2;
-}
-
-message StreamConfigurationResponse {
-  repeated StreamConfiguration configurations = 1;
 }

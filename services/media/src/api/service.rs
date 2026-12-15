@@ -4,9 +4,7 @@
 use super::parameters::{
     DeviceStreamFormat, FrameRate, Resolution, StreamFormat, StreamFormatFilter,
 };
-use super::snapshot::{
-    SnapshotError, list_camera_formats, list_device_stream_formats, list_devices,
-};
+use super::snapshot::{SnapshotError, list_device_stream_formats, list_devices};
 use crate::device::{Device, DeviceType};
 use tokio::task;
 use tonic::{Request, Response, Status};
@@ -16,26 +14,21 @@ pub mod media {
 }
 
 use media::media_service_server::MediaService;
-use media::{
-    ListCamerasResponse, ListRequest, StreamConfigurationRequest, StreamConfigurationResponse,
-};
 use tracing::{debug, warn};
 
-type ListStreamFormats<F> =
-    fn(u64, Option<StreamFormatFilter>) -> Result<(u64, Vec<F>), SnapshotError>;
+type ListDeviceStreamFormats =
+    fn(u64, Option<StreamFormatFilter>) -> Result<(u64, Vec<DeviceStreamFormat>), SnapshotError>;
 
 #[derive(Clone, Copy)]
 pub(crate) struct MediaServiceProvider {
     pub(crate) list_devices: fn(Option<DeviceType>) -> Result<Vec<Device>, SnapshotError>,
-    pub(crate) list_camera_formats: ListStreamFormats<StreamFormat>,
-    pub(crate) list_device_stream_formats: ListStreamFormats<DeviceStreamFormat>,
+    pub(crate) list_device_stream_formats: ListDeviceStreamFormats,
 }
 
 impl Default for MediaServiceProvider {
     fn default() -> Self {
         Self {
             list_devices,
-            list_camera_formats,
             list_device_stream_formats,
         }
     }
@@ -44,15 +37,6 @@ impl Default for MediaServiceProvider {
 #[derive(Clone, Default)]
 pub struct MediaApiService {
     pub(crate) provider: MediaServiceProvider,
-}
-
-impl From<Device> for media::Camera {
-    fn from(camera: Device) -> Self {
-        Self {
-            id: camera.object_serial,
-            name: camera.name,
-        }
-    }
 }
 
 impl From<Device> for media::Device {
@@ -119,24 +103,10 @@ impl From<DeviceStreamFormat> for media::device_stream_configuration::Format {
 
 pub(crate) fn map_snapshot_error(err: SnapshotError) -> Status {
     match err {
-        SnapshotError::NotFound(camera_id) => {
-            Status::not_found(format!("camera {camera_id} was not found"))
-        }
+        SnapshotError::NotFound(_) => Status::not_found(err.to_string()),
         SnapshotError::VideoFilterOnAudioDevice => Status::invalid_argument(err.to_string()),
         SnapshotError::Unavailable(message) => Status::unavailable(message),
     }
-}
-
-pub(super) fn validate_stream_configuration_request(
-    request: &StreamConfigurationRequest,
-) -> Result<(), Status> {
-    if request.camera_id == 0 {
-        return Err(Status::invalid_argument(
-            "camera_id must be greater than zero",
-        ));
-    }
-
-    validate_video_filter(request.format.as_ref())
 }
 
 fn validate_video_filter(filter: Option<&media::StreamFormat>) -> Result<(), Status> {
@@ -235,12 +205,7 @@ impl MediaService for MediaApiService {
             task::spawn_blocking(move || list_device_stream_formats(device_id, video_filter))
                 .await
                 .map_err(|error| Status::unavailable(error.to_string()))?
-                .map_err(|error| match error {
-                    SnapshotError::NotFound(id) => {
-                        Status::not_found(format!("device {id} was not found"))
-                    }
-                    error => map_snapshot_error(error),
-                })?;
+                .map_err(map_snapshot_error)?;
 
         let configurations = formats
             .into_iter()
@@ -251,80 +216,6 @@ impl MediaService for MediaApiService {
             })
             .collect();
         Ok(Response::new(media::DeviceStreamConfigurationResponse {
-            configurations,
-        }))
-    }
-
-    async fn list_cameras(
-        &self,
-        request: Request<ListRequest>,
-    ) -> Result<Response<ListCamerasResponse>, Status> {
-        let remote_addr = request.remote_addr();
-        debug!(?remote_addr, "listing cameras");
-
-        let list_devices = self.provider.list_devices;
-        let cameras = task::spawn_blocking(move || list_devices(Some(DeviceType::Camera)))
-            .await
-            .map_err(|err| {
-                warn!(?remote_addr, error = %err, "camera listing task failed");
-                Status::unavailable(format!("camera listing task failed: {err}"))
-            })?
-            .map_err(|err| {
-                warn!(?remote_addr, error = %err, "failed to list cameras");
-                map_snapshot_error(err)
-            })?;
-        let camera_count = cameras.len();
-        let cameras = cameras.into_iter().map(media::Camera::from).collect();
-
-        let response = Response::new(ListCamerasResponse { cameras });
-
-        debug!(?remote_addr, camera_count, "listed cameras");
-
-        Ok(response)
-    }
-
-    async fn get_stream_configurations(
-        &self,
-        request: Request<StreamConfigurationRequest>,
-    ) -> Result<Response<StreamConfigurationResponse>, Status> {
-        let remote_addr = request.remote_addr();
-
-        let request = request.into_inner();
-        validate_stream_configuration_request(&request)?;
-        let camera_id = request.camera_id;
-        let filter = request.format.map(StreamFormatFilter::from);
-        let list_camera_formats = self.provider.list_camera_formats;
-
-        let (target, formats) = task::spawn_blocking(move || {
-            list_camera_formats(camera_id, filter)
-        })
-        .await
-        .map_err(|err| {
-            warn!(?remote_addr, error = %err, "camera format collection task failed");
-            Status::unavailable(format!("camera format collection task failed: {err}"))
-        })?
-        .map_err(|err| {
-            warn!(?remote_addr, error = %err, camera_id, "failed to collect camera formats");
-            map_snapshot_error(err)
-        })?;
-
-        let target = target.to_string();
-        let configuration_count = formats.len();
-        let configurations = formats
-            .into_iter()
-            .map(|format| media::StreamConfiguration {
-                target: target.clone(),
-                camera_id,
-                format: Some(format.into()),
-            })
-            .collect();
-
-        debug!(
-            ?remote_addr,
-            camera_id, configuration_count, "listed stream configurations"
-        );
-
-        Ok(Response::new(StreamConfigurationResponse {
             configurations,
         }))
     }
