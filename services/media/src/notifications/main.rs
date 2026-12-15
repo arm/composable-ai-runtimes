@@ -6,6 +6,8 @@ mod redis;
 mod redis_contract_test;
 #[cfg(test)]
 mod redis_test;
+#[cfg(test)]
+mod registry_test;
 mod messaging {
     include!("generated/cairn.messaging.v01.rs");
 }
@@ -64,59 +66,34 @@ fn main() -> Result<(), Box<dyn Error>> {
     let _listener = registry
         .add_listener_local()
         .global(move |global| {
-            if is_device_type(global, &DeviceType::Camera)
-                || is_device_type(global, &DeviceType::Microphone)
-            {
-                let device = match Device::try_from_global_object(global) {
-                    Ok(device) => device,
-                    Err(err) => {
-                        warn!(
-                            node_id = global.id,
-                            error = %err,
-                            "skipping device node with invalid metadata"
-                        );
-                        return;
-                    }
-                };
-                device_cache.borrow_mut().insert(global.id, device.clone());
-
-                info!(
-                    node_id = device.node_id,
-                    object_serial = device.object_serial,
-                    device_type = ?device.device_type,
-                    device_name = %device.name,
-                    "device connected"
-                );
-
-                publish_device_event(
-                    &redis_conn,
-                    redis_config.as_ref(),
-                    DeviceEventType::Connected,
-                    &device,
-                    events_channel.as_str(),
-                );
-            }
+            handle_global_added(
+                global,
+                &mut device_cache.borrow_mut(),
+                |event_type, device| {
+                    publish_device_event(
+                        &redis_conn,
+                        redis_config.as_ref(),
+                        event_type,
+                        device,
+                        events_channel.as_str(),
+                    );
+                },
+            );
         })
         .global_remove(move |node_id| {
-            let deleted_device = { device_cache_remove.borrow_mut().remove(&node_id) };
-
-            if let Some(deleted_device) = deleted_device {
-                info!(
-                    node_id = deleted_device.node_id,
-                    object_serial = deleted_device.object_serial,
-                    device_type = ?deleted_device.device_type,
-                    device_name = %deleted_device.name,
-                    "device disconnected"
-                );
-
-                publish_device_event(
-                    &redis_conn_remove,
-                    redis_config_remove.as_ref(),
-                    DeviceEventType::Disconnected,
-                    &deleted_device,
-                    events_channel_remove.as_str(),
-                );
-            }
+            handle_global_removed(
+                node_id,
+                &mut device_cache_remove.borrow_mut(),
+                |event_type, device| {
+                    publish_device_event(
+                        &redis_conn_remove,
+                        redis_config_remove.as_ref(),
+                        event_type,
+                        device,
+                        events_channel_remove.as_str(),
+                    );
+                },
+            );
         })
         .register();
 
@@ -124,6 +101,61 @@ fn main() -> Result<(), Box<dyn Error>> {
     mainloop.run();
     debug!("PipeWire main loop returned");
     Ok(())
+}
+
+fn handle_global_added<P, F>(
+    global: &pw::registry::GlobalObject<P>,
+    device_cache: &mut HashMap<u32, Device>,
+    publish: F,
+) where
+    P: AsRef<pw::spa::utils::dict::DictRef>,
+    F: FnOnce(DeviceEventType, &Device),
+{
+    if !is_device_type(global, &DeviceType::Camera)
+        && !is_device_type(global, &DeviceType::Microphone)
+    {
+        return;
+    }
+
+    let device = match Device::try_from_global_object(global) {
+        Ok(device) => device,
+        Err(err) => {
+            warn!(
+                node_id = global.id,
+                error = %err,
+                "skipping device node with invalid metadata"
+            );
+            return;
+        }
+    };
+    device_cache.insert(global.id, device.clone());
+
+    info!(
+        node_id = device.node_id,
+        object_serial = device.object_serial,
+        device_type = ?device.device_type,
+        device_name = %device.name,
+        "device connected"
+    );
+    publish(DeviceEventType::Connected, &device);
+}
+
+fn handle_global_removed<F>(node_id: u32, device_cache: &mut HashMap<u32, Device>, publish: F)
+where
+    F: FnOnce(DeviceEventType, &Device),
+{
+    let Some(device) = device_cache.remove(&node_id) else {
+        return;
+    };
+
+    info!(
+        node_id = device.node_id,
+        object_serial = device.object_serial,
+        device_type = ?device.device_type,
+        device_name = %device.name,
+        "device disconnected"
+    );
+    publish(DeviceEventType::Disconnected, &device);
 }
 
 fn publish_device_event(
