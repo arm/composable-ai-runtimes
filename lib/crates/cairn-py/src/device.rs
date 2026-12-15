@@ -8,8 +8,8 @@ use pyo3::{Bound, PyAny, PyRef, PyResult, Python, pyclass, pymethods};
 use pyo3_async_runtimes::tokio as tokio_runtime;
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pyclass_enum, gen_stub_pymethods};
 
-use crate::camera::map_media_error;
 use crate::device_types::{PyDeviceStreamConfiguration, PyDeviceStreamFormatFilter};
+use crate::media::map_media_error;
 
 /// The kind of media device.
 #[gen_stub_pyclass_enum(module = "cairn.media")]

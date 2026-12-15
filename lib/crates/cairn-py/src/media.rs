@@ -2,22 +2,27 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use cairn::media;
-use pyo3::exceptions::PyTypeError;
-use pyo3::prelude::{Bound, PyResult};
+use pyo3::exceptions::{PyLookupError, PyRuntimeError, PyTypeError};
+use pyo3::prelude::{Bound, PyErr, PyResult};
 use pyo3::types::{PyAnyMethods, PyDict, PyModule, PyModuleMethods, PyTuple};
 use pyo3::{Py, PyAny, PyRef, Python, pyclass, pymethods};
 use pyo3_async_runtimes::tokio as tokio_runtime;
 use pyo3_stub_gen::derive::{gen_methods_from_python, gen_stub_pyclass, gen_stub_pymethods};
 use pyo3_stub_gen::inventory::submit;
 
-use crate::camera::{PyCamera, add_camera_bindings, map_media_error};
-use crate::camera_types::{
-    PyStreamConfiguration, PyStreamFormatFilter, add_stream_configuration_bindings,
-};
+use crate::camera_types::add_stream_configuration_bindings;
 use crate::device::{PyDevice, PyDeviceType};
 use crate::device_types::{
     PyAudioFormat, PyDeviceStreamConfiguration, PyDeviceStreamFormat, PyDeviceStreamFormatFilter,
 };
+
+pub(crate) fn map_media_error(error: media::MediaError) -> PyErr {
+    match error {
+        media::MediaError::NotFound(_) => PyLookupError::new_err(error.to_string()),
+        media::MediaError::Transport(message) => PyRuntimeError::new_err(message),
+        media::MediaError::InvalidResponse(message) => PyRuntimeError::new_err(message),
+    }
+}
 
 /// Client for the Cairn media service.
 ///
@@ -96,29 +101,6 @@ impl PyMedia {
         })
     }
 
-    /// Discover stream configurations for a camera, optionally filtered by format.
-    #[pyo3(signature = (camera_id, filter=None))]
-    fn get_stream_configurations(
-        &self,
-        py: Python<'_>,
-        camera_id: u64,
-        filter: Option<pyo3::PyRef<'_, PyStreamFormatFilter>>,
-    ) -> PyResult<Vec<PyStreamConfiguration>> {
-        let filter = filter.as_deref().map(media::StreamFormatFilter::from);
-        let mut service = self.inner.clone();
-        py.detach(|| {
-            tokio_runtime::get_runtime()
-                .block_on(service.get_stream_configurations(camera_id, filter))
-        })
-        .map(|values| {
-            values
-                .into_iter()
-                .map(PyStreamConfiguration::from)
-                .collect()
-        })
-        .map_err(map_media_error)
-    }
-
     #[new]
     #[gen_stub(skip)]
     #[pyo3(signature = (*_args, **_kwargs))]
@@ -148,43 +130,6 @@ impl PyMedia {
             Python::attach(|py| Py::new(py, Self { inner }))
         })
     }
-
-    /// Return an awaitable resolving to the requested camera, or the first listed camera.
-    ///
-    /// Omit ``camera_id`` or pass ``None`` to select the first listed camera,
-    /// returning ``None`` if no cameras are available.
-    /// Raises ``LookupError`` if an explicitly requested camera is absent, or
-    /// ``RuntimeError`` if discovery fails. IDs may change after a reconnect or restart.
-    #[pyo3(signature = (camera_id=None))]
-    #[gen_stub(override_return_type(
-        type_repr = "collections.abc.Awaitable[Camera | None]",
-        imports = ("collections.abc",)
-    ))]
-    fn get_camera<'py>(
-        &self,
-        py: Python<'py>,
-        camera_id: Option<u64>,
-    ) -> PyResult<Bound<'py, PyAny>> {
-        let mut service = self.inner.clone();
-        tokio_runtime::future_into_py(py, async move {
-            let camera = service
-                .get_camera(camera_id.as_ref())
-                .await
-                .map_err(map_media_error)?;
-            Ok(camera.map(PyCamera::new))
-        })
-    }
-
-    /// List the cameras currently reported by the media service.
-    #[pyo3(text_signature = "($self)")]
-    fn list_cameras(&self, py: Python<'_>) -> PyResult<Vec<PyCamera>> {
-        let mut service = self.inner.clone();
-        let cameras = py
-            .detach(|| tokio_runtime::get_runtime().block_on(service.list_cameras()))
-            .map_err(map_media_error)?;
-
-        Ok(cameras.into_iter().map(PyCamera::new).collect())
-    }
 }
 
 submit! {
@@ -207,7 +152,6 @@ submit! {
 
 pub(crate) fn register(parent: &Bound<'_, PyModule>) -> PyResult<()> {
     let module = PyModule::new(parent.py(), "cairn.media")?;
-    add_camera_bindings(&module)?;
     add_stream_configuration_bindings(&module)?;
     module.add_class::<PyDeviceType>()?;
     module.add_class::<PyDevice>()?;

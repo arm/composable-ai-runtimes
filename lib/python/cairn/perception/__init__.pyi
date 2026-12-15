@@ -854,9 +854,10 @@ class PerceptionWorkflow:
     r"""
     Build a workflow locally, then submit it for validation or deployment.
     
-    Start with a camera-discovered stream configuration, add inference stages, then
-    await ``Perception.validate()`` or ``deploy()``. Models must already be
-    registered on the service.
+    If ``config`` is a video ``DeviceStreamConfiguration`` from Media, pass
+    ``StreamConfiguration.from_device(config)`` as ``source_configuration``.
+    Add inference stages, then await ``Perception.validate()`` or
+    ``Perception.deploy()``. Models must already be registered on the service.
     """
     def __new__(cls, name: builtins.str, source_configuration: media.StreamConfiguration, *, output_events: builtins.bool = True) -> PerceptionWorkflow:
         r"""

@@ -57,7 +57,7 @@ possible environment combination. Keep test mechanics in Required Validation.
 | Coverage target | Environment / variant | Status | Applies to |
 | --- | --- | --- | --- |
 | Media service source and hosted checks | `services/media/**` on hosted CI with Rust, Docker, Compose, and protobuf tooling | Supported | PR and `main` validation |
-| gRPC camera listing API | `MediaService.ListCameras` generated from `services/media/proto/media_service.proto` | Supported | PR, Rust/Python SDK client validation when the camera contract changes, release |
+| gRPC camera listing API | `MediaService.ListDevices` with `device_type = DEVICE_TYPE_CAMERA`, generated from `services/media/proto/media_service.proto` | Supported | PR, Rust/Python SDK client validation when the camera contract changes, release |
 | Redis camera notifications | Redis endpoint configured by `PWC_REDIS_*`; default `device.events` channel | Supported | PR for Redis/event changes, board-farm for target hotplug, release |
 | Direct PipeWire camera capture | Media service shared PipeWire runtime socket used by peer containers; socket availability, permissions, and target PipeWire behavior are service-owned | Supported | Board-farm validation for service-owned socket or runtime changes that can affect capture; release |
 | Raspberry Pi CSI camera target | Raspberry Pi 5, Raspberry Pi OS 64-bit `trixie` board-farm image, CSI camera supported by `libcamera` | Supported | Board-farm validation for camera target changes; release |
@@ -79,8 +79,9 @@ startup/dependency-failure smoke probes against that same image. The
 repository-level `Services Compose Config Check` workflow remains responsible
 for non-camera changes to `services/compose.yaml`.
 
-The board-farm format-collection failure probe first lists camera IDs and names,
-then calls `get_stream_configurations` for a discovered camera. Parameter-sync
+The board-farm format-collection failure probe first calls `ListDevices` with
+`device_type = DEVICE_TYPE_CAMERA` to list camera IDs and names, then calls
+`GetDeviceStreamConfigurations` with a discovered device ID. Parameter-sync
 failure injection must produce `UNAVAILABLE` for configuration discovery without
 preventing metadata-only camera listing.
 
@@ -103,7 +104,7 @@ for each required validation lane.
 | Hardware-independent notification integration | `CAM-EVENT`, `CAM-CONFIG`, `CAM-OPS` | Redis channel, payload, publish, reconnect, and future-event regressions without PipeWire | Event producer, payload schema, Redis config, reconnect, or documented event changes testable without target hardware | Merge | Hosted CI |
 | Camera-attached board-farm smoke | `CAM-CONTAINER`, `CAM-CAPTURE`, `CAM-HARDWARE`, `CAM-OPS` | Camera discovery, PipeWire runtime, camera access, capture path, startup, and logs | PipeWire discovery, snapshot, service startup, container permissions, capture-sensitive, or target behavior changes | Merge | Board-farm |
 | Board-farm hotplug and reconnect | `CAM-EVENT`, `CAM-HARDWARE`, `CAM-OPS` | Target hotplug, Redis `connected` and `disconnected` events, reconnect logging, and future-event regressions | Redis notification, PipeWire listener, hotplug, reconnect, or target event behavior changes | Merge | Board-farm |
-| Board-farm PipeWire failure | `CAM-API`, `CAM-HARDWARE`, `CAM-OPS` | `ListCameras`, `UNAVAILABLE` error mapping and PipeWire-unavailable failure logging regressions | API request, snapshot, PipeWire dependency, logging, startup, or operational behavior changes | Merge | Board-farm |
+| Board-farm PipeWire failure | `CAM-API`, `CAM-HARDWARE`, `CAM-OPS` | `ListDevices` with `device_type = DEVICE_TYPE_CAMERA`, `UNAVAILABLE` error mapping and PipeWire-unavailable failure logging regressions | API request, snapshot, PipeWire dependency, logging, startup, or operational behavior changes | Merge | Board-farm |
 | Entrypoint child-process failure | `CAM-CONTAINER`, `CAM-OPS` | Hidden child-process failures, leaked children, and false-healthy containers | Entrypoint, startup, process lifecycle, child-process launch, or container health changes | Merge for entrypoint, startup, or process lifecycle changes | Hosted CI and board-farm |
 | Topo deployment check | `CAM-CONTAINER`, `CAM-CONFIG`, `CAM-EVENT`, `CAM-OPS` | Deployment, startup, Redis wiring, device mapping, permissions, SDK listing, and runtime socket regressions | Topo, deployment assets, container privilege, device mapping, supported deployment docs, or camera release-scope changes | Merge | Board-farm |
 

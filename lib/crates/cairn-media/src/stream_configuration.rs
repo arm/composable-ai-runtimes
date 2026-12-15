@@ -151,6 +151,7 @@ impl From<DeviceStreamFormatFilter> for media::device_stream_configuration_reque
 }
 
 /// An immutable camera stream configuration, discovered or supplied by the caller.
+/// Convert a video [`DeviceStreamConfiguration`] with [`Self::try_from`] for Perception.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StreamConfiguration {
     target: String,
@@ -187,23 +188,29 @@ impl StreamConfiguration {
     }
 }
 
-impl From<&StreamConfiguration> for media::StreamConfiguration {
-    fn from(configuration: &StreamConfiguration) -> Self {
-        let format = configuration.format();
-        Self {
-            target: configuration.target().to_owned(),
-            camera_id: configuration.camera_id(),
-            format: Some(media::StreamFormat {
-                resolution: Some(media::Resolution {
-                    width: format.resolution.width,
-                    height: format.resolution.height,
-                }),
-                frame_rate: Some(media::FrameRate {
-                    numerator: format.frame_rate.numerator,
-                    denominator: format.frame_rate.denominator,
-                }),
-                pixel_format: format.pixel_format.clone(),
-            }),
+/// An audio device configuration cannot be converted to a camera stream configuration.
+#[derive(Debug)]
+pub struct StreamConfigurationConversionError;
+
+impl std::fmt::Display for StreamConfigurationConversionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a camera stream configuration requires a video format")
+    }
+}
+
+impl std::error::Error for StreamConfigurationConversionError {}
+
+impl TryFrom<&DeviceStreamConfiguration> for StreamConfiguration {
+    type Error = StreamConfigurationConversionError;
+
+    /// Preserves the target, device ID, and video format.
+    /// Returns [`StreamConfigurationConversionError`] for an audio configuration.
+    fn try_from(value: &DeviceStreamConfiguration) -> Result<Self, Self::Error> {
+        match value.format() {
+            DeviceStreamFormat::Video(format) => {
+                Ok(Self::new(value.target(), value.device_id(), format.clone()))
+            }
+            DeviceStreamFormat::Audio(_) => Err(StreamConfigurationConversionError),
         }
     }
 }
@@ -221,17 +228,6 @@ impl From<StreamFormatFilter> for media::StreamFormat {
                 denominator: value.denominator,
             }),
         }
-    }
-}
-
-impl TryFrom<media::StreamConfiguration> for StreamConfiguration {
-    type Error = MediaError;
-
-    fn try_from(value: media::StreamConfiguration) -> Result<Self, Self::Error> {
-        let format = value.format.ok_or_else(|| {
-            MediaError::InvalidResponse("stream configuration is missing its format".into())
-        })?;
-        Ok(Self::new(value.target, value.camera_id, format.try_into()?))
     }
 }
 

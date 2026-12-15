@@ -4,7 +4,6 @@
 from ._bindings import media, notifications, perception
 from .media import (
     AudioFormat,
-    Camera,
     Device,
     DeviceStreamConfiguration,
     DeviceStreamFormat,
@@ -25,7 +24,6 @@ from .notifications import (
 
 __all__ = [
     "AudioFormat",
-    "Camera",
     "Device",
     "DeviceStreamConfiguration",
     "DeviceStreamFormat",

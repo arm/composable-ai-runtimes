@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-mod camera;
 mod camera_types;
 mod device;
 mod device_types;
@@ -42,7 +41,7 @@ pyo3_stub_gen::module_doc!(
 
 pyo3_stub_gen::reexport_module_members!(
     "cairn" from "cairn.media";
-    "Camera", "Media", "FrameRate", "Resolution", "StreamConfiguration",
+    "Media", "FrameRate", "Resolution", "StreamConfiguration",
     "StreamFormat", "StreamFormatFilter", "Device", "DeviceType",
     "AudioFormat", "DeviceStreamFormat", "DeviceStreamFormatFilter", "DeviceStreamConfiguration"
 );

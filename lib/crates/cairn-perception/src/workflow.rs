@@ -19,9 +19,11 @@ pub struct StageHandle {
 
 /// A workflow specification built locally for validation or deployment.
 ///
-/// Start with a camera-discovered stream configuration, add inference stages, then
-/// validate or deploy with [`crate::Perception`]. Building a workflow does not
-/// contact the service; models must already be registered there.
+/// If `config` is a video `DeviceStreamConfiguration` from Media, pass
+/// `StreamConfiguration::try_from(&config)?` as `source_configuration` to
+/// [`Self::new`]. Add inference stages, then validate or deploy with
+/// [`crate::Perception`]. Building a workflow does not contact the service.
+/// Models must already be registered there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PerceptionWorkflow {
     pub(crate) name: String,

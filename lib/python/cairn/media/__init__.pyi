@@ -12,7 +12,6 @@ import collections.abc
 import typing
 __all__ = [
     "AudioFormat",
-    "Camera",
     "Device",
     "DeviceStreamConfiguration",
     "DeviceStreamFormat",
@@ -59,26 +58,6 @@ class AudioFormat:
     def __new__(cls, sample_rate: builtins.int, channels: builtins.int, sample_format: builtins.str, channel_layout: typing.Sequence[builtins.str], interleaved: builtins.bool) -> AudioFormat:
         r"""
         Create an audio format from caller-supplied values.
-        """
-
-@typing.final
-class Camera:
-    r"""
-    Information about a camera returned by `Media.list_cameras()`.
-    """
-    @property
-    def id(self) -> builtins.int:
-        r"""
-        Camera identifier reported by the media service.
-        """
-    @property
-    def name(self) -> builtins.str:
-        r"""
-        Human-readable camera name.
-        """
-    def get_stream_configurations(self, resolution: typing.Optional[tuple[builtins.int, builtins.int]] = None, pixel_format: typing.Optional[builtins.str] = None, frame_rate: typing.Optional[tuple[builtins.int, builtins.int]] = None) -> collections.abc.Awaitable[builtins.list[StreamConfiguration]]:
-        r"""
-        Return an awaitable resolving to supported configurations, or an empty list if none match.
         """
 
 @typing.final
@@ -214,10 +193,6 @@ class Media:
         r"""
         List devices, optionally filtered by type. Discovery failures raise RuntimeError.
         """
-    def get_stream_configurations(self, camera_id: builtins.int, filter: typing.Optional[StreamFormatFilter] = None) -> builtins.list[StreamConfiguration]:
-        r"""
-        Discover stream configurations for a camera, optionally filtered by format.
-        """
     @staticmethod
     def connect(endpoint: typing.Optional[builtins.str] = None) -> collections.abc.Awaitable[Media]:
         r"""
@@ -226,19 +201,6 @@ class Media:
         Call and await this method inside a running asyncio loop.
         ``None`` uses ``http://127.0.0.1:50051``. Initialization failures
         raise ``RuntimeError``; no client is returned until the service is ready.
-        """
-    def get_camera(self, camera_id: typing.Optional[builtins.int] = None) -> collections.abc.Awaitable[Camera | None]:
-        r"""
-        Return an awaitable resolving to the requested camera, or the first listed camera.
-        
-        Omit ``camera_id`` or pass ``None`` to select the first listed camera,
-        returning ``None`` if no cameras are available.
-        Raises ``LookupError`` if an explicitly requested camera is absent, or
-        ``RuntimeError`` if discovery fails. IDs may change after a reconnect or restart.
-        """
-    def list_cameras(self) -> builtins.list[Camera]:
-        r"""
-        List the cameras currently reported by the media service.
         """
     @typing.overload
     def get_device(self, *, device_id: int) -> collections.abc.Awaitable[Device]:
@@ -274,7 +236,7 @@ class Resolution:
 @typing.final
 class StreamConfiguration:
     r"""
-    An immutable camera stream configuration, discovered or supplied by the caller.
+    An immutable camera stream configuration for a consuming service.
     """
     @property
     def target(self) -> builtins.str:
@@ -291,10 +253,16 @@ class StreamConfiguration:
         r"""
         Resolution, pixel format, and frame rate to request from the camera.
         """
+    @staticmethod
+    def from_device(configuration: DeviceStreamConfiguration) -> StreamConfiguration:
+        r"""
+        Convert a discovered video device configuration for Perception.
+        Preserves the target, device ID, and format. Raises ValueError for audio.
+        """
     def __new__(cls, target: builtins.str, camera_id: builtins.int, format: StreamFormat) -> StreamConfiguration:
         r"""
         Create a camera stream configuration from caller-supplied values.
-        Prefer Media.get_stream_configurations() to obtain configurations advertised by a camera. This constructor does not query the camera or validate format support.
+        This constructor does not query the camera or validate format support.
         """
 
 @typing.final

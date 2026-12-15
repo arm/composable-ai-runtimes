@@ -4,7 +4,6 @@
 """Integration tests for the Python media-service API."""
 
 import asyncio
-import inspect
 import multiprocessing
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +16,6 @@ import grpc
 import pytest
 from cairn import (
     AudioFormat,
-    Camera,
     Device,
     DeviceStreamConfiguration,
     DeviceStreamFormat,
@@ -30,7 +28,8 @@ from cairn import (
     StreamFormat,
     StreamFormatFilter,
 )
-from generated import media_service_pb2 as camera_proto
+from cairn.perception import PerceptionWorkflow
+from generated import media_service_pb2 as media_proto
 from grpc_health.v1 import health_pb2
 
 
@@ -61,8 +60,8 @@ class MockMediaService:
                 context.abort(grpc.StatusCode.UNAVAILABLE, "PipeWire unavailable")
 
     def list_devices(
-        self, request: camera_proto.ListDevicesRequest, context: grpc.ServicerContext
-    ) -> camera_proto.ListDevicesResponse:
+        self, request: media_proto.ListDevicesRequest, context: grpc.ServicerContext
+    ) -> media_proto.ListDevicesResponse:
         self.requests.put(request.SerializeToString())
         self.wait_for_discovery(context)
         if self.response_kind == "unavailable-devices":
@@ -70,9 +69,9 @@ class MockMediaService:
         if self.response_kind == "unimplemented-devices":
             context.abort(grpc.StatusCode.UNIMPLEMENTED, "device discovery unavailable")
         devices = [
-            camera_proto.Device(id=7, name="front", device_type=0),
-            camera_proto.Device(id=8, name="microphone", device_type=1),
-            camera_proto.Device(id=9, name="speaker", device_type=2),
+            media_proto.Device(id=7, name="front", device_type=0),
+            media_proto.Device(id=8, name="microphone", device_type=1),
+            media_proto.Device(id=9, name="speaker", device_type=2),
         ]
         if self.response_kind == "no-devices":
             devices = []
@@ -80,74 +79,34 @@ class MockMediaService:
             devices = devices[:1]
         if request.HasField("device_type"):
             devices = [d for d in devices if d.device_type == request.device_type]
-        return camera_proto.ListDevicesResponse(devices=devices)
-
-    def list_cameras(
-        self, _request: camera_proto.ListRequest, context: grpc.ServicerContext
-    ) -> camera_proto.ListCamerasResponse:
-        self.wait_for_discovery(context)
-        cameras = [camera_proto.Camera(id=7, name="front")]
-        if self.response_kind == "unavailable-cameras":
-            context.abort(grpc.StatusCode.UNAVAILABLE, "PipeWire unavailable")
-        elif self.response_kind == "no-cameras":
-            cameras = []
-        return camera_proto.ListCamerasResponse(cameras=cameras)
-
-    def get_stream_configurations(
-        self,
-        request: camera_proto.StreamConfigurationRequest,
-        context: grpc.ServicerContext,
-    ) -> camera_proto.StreamConfigurationResponse:
-        self.requests.put(request.SerializeToString())
-        self.wait_for_discovery(context)
-        if self.response_kind == "empty":
-            return camera_proto.StreamConfigurationResponse()
-        if self.response_kind == "missing-format":
-            return camera_proto.StreamConfigurationResponse(
-                configurations=[
-                    camera_proto.StreamConfiguration(target="52", camera_id=7)
-                ]
-            )
-        return camera_proto.StreamConfigurationResponse(
-            configurations=[
-                camera_proto.StreamConfiguration(
-                    target="52",
-                    camera_id=7,
-                    format=camera_proto.StreamFormat(
-                        resolution=camera_proto.Resolution(width=1920, height=1080),
-                        pixel_format="RGB",
-                        frame_rate=camera_proto.FrameRate(numerator=30, denominator=1),
-                    ),
-                )
-            ]
-        )
+        return media_proto.ListDevicesResponse(devices=devices)
 
     def get_device_stream_configurations(
-        self, request: camera_proto.DeviceStreamConfigurationRequest,
+        self, request: media_proto.DeviceStreamConfigurationRequest,
         context: grpc.ServicerContext,
-    ) -> camera_proto.DeviceStreamConfigurationResponse:
+    ) -> media_proto.DeviceStreamConfigurationResponse:
         self.requests.put(request.SerializeToString())
         self.wait_for_discovery(context)
         if self.response_kind == "unavailable":
             context.abort(grpc.StatusCode.UNAVAILABLE, "PipeWire unavailable")
         if self.response_kind == "empty":
-            return camera_proto.DeviceStreamConfigurationResponse()
-        configuration = camera_proto.DeviceStreamConfiguration(
+            return media_proto.DeviceStreamConfigurationResponse()
+        configuration = media_proto.DeviceStreamConfiguration(
             target="opaque:52", device_id=request.device_id,
         )
         if self.response_kind != "missing-format":
             if request.device_id == 7:
-                configuration.video_format.CopyFrom(camera_proto.StreamFormat(
-                    resolution=camera_proto.Resolution(width=1920, height=1080),
+                configuration.video_format.CopyFrom(media_proto.StreamFormat(
+                    resolution=media_proto.Resolution(width=1920, height=1080),
                     pixel_format="RGB",
-                    frame_rate=camera_proto.FrameRate(numerator=30000, denominator=1001),
+                    frame_rate=media_proto.FrameRate(numerator=30000, denominator=1001),
                 ))
             else:
-                configuration.audio_format.CopyFrom(camera_proto.AudioFormat(
+                configuration.audio_format.CopyFrom(media_proto.AudioFormat(
                     sample_rate=48000, channels=2, sample_format="F32LE",
                     channel_layout=["FL", "FR"], interleaved=request.device_id == 8,
                 ))
-        return camera_proto.DeviceStreamConfigurationResponse(configurations=[configuration])
+        return media_proto.DeviceStreamConfigurationResponse(configurations=[configuration])
 
 
 def run_mock_media_service(
@@ -164,23 +123,13 @@ def run_mock_media_service(
                 {
                     "GetDeviceStreamConfigurations": grpc.unary_unary_rpc_method_handler(
                         service.get_device_stream_configurations,
-                        request_deserializer=camera_proto.DeviceStreamConfigurationRequest.FromString,
-                        response_serializer=camera_proto.DeviceStreamConfigurationResponse.SerializeToString,
+                        request_deserializer=media_proto.DeviceStreamConfigurationRequest.FromString,
+                        response_serializer=media_proto.DeviceStreamConfigurationResponse.SerializeToString,
                     ),
                     "ListDevices": grpc.unary_unary_rpc_method_handler(
                         service.list_devices,
-                        request_deserializer=camera_proto.ListDevicesRequest.FromString,
-                        response_serializer=camera_proto.ListDevicesResponse.SerializeToString,
-                    ),
-                    "ListCameras": grpc.unary_unary_rpc_method_handler(
-                        service.list_cameras,
-                        request_deserializer=camera_proto.ListRequest.FromString,
-                        response_serializer=camera_proto.ListCamerasResponse.SerializeToString,
-                    ),
-                    "get_stream_configurations": grpc.unary_unary_rpc_method_handler(
-                        service.get_stream_configurations,
-                        request_deserializer=camera_proto.StreamConfigurationRequest.FromString,
-                        response_serializer=camera_proto.StreamConfigurationResponse.SerializeToString,
+                        request_deserializer=media_proto.ListDevicesRequest.FromString,
+                        response_serializer=media_proto.ListDevicesResponse.SerializeToString,
                     ),
                 },
             ),
@@ -270,15 +219,6 @@ def unavailable_media_service() -> Generator[tuple[str, "Queue[bytes]"]]:
     yield from mock_media_service("unavailable-devices")
 
 
-async def camera_from_service(endpoint: str) -> Camera:
-    service = await Media.connect(endpoint)
-    cameras = service.list_cameras()
-
-    assert len(cameras) == 1
-    assert not hasattr(cameras[0], "supported_formats")
-    return cameras[0]
-
-
 def test_list_devices_maps_metadata(
     media_service: tuple[str, "Queue[bytes]"],
 ) -> None:
@@ -333,15 +273,15 @@ def test_device_types_support_sets_and_dictionary_keys(
 @pytest.mark.parametrize(
     "device_type, device_id, expected_request",
     [
-        (None, 8, camera_proto.ListDevicesRequest()),
-        (DeviceType.Microphone, None, camera_proto.ListDevicesRequest(device_type=1)),
+        (None, 8, media_proto.ListDevicesRequest()),
+        (DeviceType.Microphone, None, media_proto.ListDevicesRequest(device_type=1)),
     ],
 )
 def test_get_device_selects_by_id_and_type(
     media_service: tuple[str, "Queue[bytes]"],
     device_type: DeviceType | None,
     device_id: int | None,
-    expected_request: camera_proto.ListDevicesRequest,
+    expected_request: media_proto.ListDevicesRequest,
 ) -> None:
     endpoint, requests = media_service
 
@@ -354,7 +294,7 @@ def test_get_device_selects_by_id_and_type(
         )
 
     asyncio.run(asyncio.wait_for(discover(), timeout=5))
-    request = camera_proto.ListDevicesRequest.FromString(requests.get(timeout=1))
+    request = media_proto.ListDevicesRequest.FromString(requests.get(timeout=1))
     assert request == expected_request
 
 
@@ -462,6 +402,30 @@ def test_media_device_configuration_discovery(
     assert isinstance(configuration.format, format_type)
 
 
+@pytest.mark.parametrize("device_id", [7, 8])
+def test_discovered_configuration_converts_for_perception(
+    media_service: tuple[str, "Queue[bytes]"], device_id: int,
+) -> None:
+    async def discover() -> DeviceStreamConfiguration:
+        client = await Media.connect(media_service[0])
+        device = await client.get_device(device_id=device_id)
+        return (await device.get_stream_configurations())[0]
+
+    discovered = asyncio.run(asyncio.wait_for(discover(), timeout=5))
+    if device_id != 7:
+        with pytest.raises(ValueError, match="requires a video format"):
+            StreamConfiguration.from_device(discovered)
+        return
+
+    configuration = StreamConfiguration.from_device(discovered)
+    assert (configuration.target, configuration.camera_id) == ("opaque:52", 7)
+    format = configuration.format
+    assert (format.resolution.width, format.resolution.height) == (1920, 1080)
+    assert format.pixel_format == "RGB"
+    assert (format.frame_rate.numerator, format.frame_rate.denominator) == (30000, 1001)
+    PerceptionWorkflow("front-door", source_configuration=configuration)
+
+
 def discover_with_python_progress[T](
     endpoint: str, discovery_gate: tuple[Event, Event],
     call: Callable[[Media], T],
@@ -485,16 +449,6 @@ def discover_with_python_progress[T](
     return asyncio.run(asyncio.wait_for(discover(), timeout=20))
 
 
-def test_list_cameras_allows_python_progress(
-    gated_media_service: tuple[str, "Queue[bytes]"],
-    discovery_gate: tuple[Event, Event],
-) -> None:
-    cameras = discover_with_python_progress(
-        gated_media_service[0], discovery_gate, Media.list_cameras,
-    )
-    assert [camera.id for camera in cameras] == [7]
-
-
 def test_list_devices_allows_python_progress(
     gated_media_service: tuple[str, "Queue[bytes]"],
     discovery_gate: tuple[Event, Event],
@@ -504,18 +458,6 @@ def test_list_devices_allows_python_progress(
         lambda client: client.list_devices(DeviceType.Camera),
     )
     assert [device.id for device in devices] == [7]
-
-
-def test_get_stream_configurations_allows_python_progress(
-    gated_media_service: tuple[str, "Queue[bytes]"],
-    discovery_gate: tuple[Event, Event],
-) -> None:
-    filter = StreamFormatFilter(pixel_format="RGB")
-    configurations = discover_with_python_progress(
-        gated_media_service[0], discovery_gate,
-        lambda client: client.get_stream_configurations(7, filter),
-    )
-    assert len(configurations) == 1
 
 
 def test_get_device_stream_configurations_allows_python_progress(
@@ -532,12 +474,7 @@ def test_get_device_stream_configurations_allows_python_progress(
 
 @pytest.mark.parametrize("gated_media_service", ["unavailable"], indirect=True)
 @pytest.mark.parametrize("call", [
-    pytest.param(Media.list_cameras, id="list_cameras"),
     pytest.param(Media.list_devices, id="list_devices"),
-    pytest.param(
-        lambda client: client.get_stream_configurations(7),
-        id="get_stream_configurations",
-    ),
     pytest.param(
         lambda client: client.get_device_stream_configurations(7),
         id="get_device_stream_configurations",
@@ -553,18 +490,22 @@ def test_synchronous_discovery_allows_python_progress_on_backend_error(
 
 
 @pytest.mark.parametrize("first_call, first_request", [
-    pytest.param(Media.list_cameras, None, id="list_cameras"),
     pytest.param(
-        lambda client: client.get_stream_configurations(7),
-        camera_proto.StreamConfigurationRequest(camera_id=7).SerializeToString(),
-        id="get_stream_configurations",
+        lambda client: client.list_devices(DeviceType.Camera),
+        media_proto.ListDevicesRequest(device_type=media_proto.DEVICE_TYPE_CAMERA).SerializeToString(),
+        id="list_devices",
+    ),
+    pytest.param(
+        lambda client: client.get_device_stream_configurations(7),
+        media_proto.DeviceStreamConfigurationRequest(device_id=7).SerializeToString(),
+        id="get_device_stream_configurations",
     ),
 ])
 def test_synchronous_discovery_shares_media_client(
     gated_media_service: tuple[str, "Queue[bytes]"],
     discovery_gate: tuple[Event, Event],
-    first_call: Callable[[Media], list[Camera] | list[StreamConfiguration]],
-    first_request: bytes | None,
+    first_call: Callable[[Media], list[Device] | list[DeviceStreamConfiguration]],
+    first_request: bytes,
 ) -> None:
     endpoint, requests = gated_media_service
     started, release = discovery_gate
@@ -577,8 +518,7 @@ def test_synchronous_discovery_shares_media_client(
             while not started.is_set() and not first.done():
                 await asyncio.sleep(0.01)
             assert started.is_set(), "first discovery did not reach the backend"
-            if first_request is not None:
-                assert requests.get(timeout=1) == first_request
+            assert requests.get(timeout=1) == first_request
 
             devices = asyncio.create_task(asyncio.to_thread(client.list_devices))
             pending.append(devices)
@@ -588,7 +528,7 @@ def test_synchronous_discovery_shares_media_client(
             done, _ = await asyncio.wait([devices, request], return_when=asyncio.FIRST_COMPLETED)
             if devices in done:
                 await devices  # Surface borrow errors instead of a queue timeout.
-            assert await request == camera_proto.ListDevicesRequest().SerializeToString()
+            assert await request == media_proto.ListDevicesRequest().SerializeToString()
             assert not first.done()
 
             release.set()
@@ -618,12 +558,12 @@ def test_device_configurations_forward_video_filter(
         await device.get_stream_configurations(filter)
 
     asyncio.run(asyncio.wait_for(discover(), timeout=5))
-    request = camera_proto.DeviceStreamConfigurationRequest.FromString(requests.get(timeout=1))
-    assert request == camera_proto.DeviceStreamConfigurationRequest(
+    request = media_proto.DeviceStreamConfigurationRequest.FromString(requests.get(timeout=1))
+    assert request == media_proto.DeviceStreamConfigurationRequest(
         device_id=7,
-        video_format=camera_proto.StreamFormat(
-            resolution=camera_proto.Resolution(width=1920, height=1080), pixel_format="RGB",
-            frame_rate=camera_proto.FrameRate(numerator=30000, denominator=1001),
+        video_format=media_proto.StreamFormat(
+            resolution=media_proto.Resolution(width=1920, height=1080), pixel_format="RGB",
+            frame_rate=media_proto.FrameRate(numerator=30000, denominator=1001),
         ),
     )
 
@@ -642,12 +582,12 @@ def test_media_device_configurations_forward_video_filter(
         client.get_device_stream_configurations(7, filter)
 
     asyncio.run(asyncio.wait_for(discover(), timeout=5))
-    request = camera_proto.DeviceStreamConfigurationRequest.FromString(requests.get(timeout=1))
-    assert request == camera_proto.DeviceStreamConfigurationRequest(
+    request = media_proto.DeviceStreamConfigurationRequest.FromString(requests.get(timeout=1))
+    assert request == media_proto.DeviceStreamConfigurationRequest(
         device_id=7,
-        video_format=camera_proto.StreamFormat(
-            resolution=camera_proto.Resolution(width=1920, height=1080), pixel_format="RGB",
-            frame_rate=camera_proto.FrameRate(numerator=30000, denominator=1001),
+        video_format=media_proto.StreamFormat(
+            resolution=media_proto.Resolution(width=1920, height=1080), pixel_format="RGB",
+            frame_rate=media_proto.FrameRate(numerator=30000, denominator=1001),
         ),
     )
 
@@ -734,62 +674,6 @@ def test_media_device_configurations_propagate_errors(
     asyncio.run(asyncio.wait_for(discover(), timeout=5))
 
 
-@pytest.mark.parametrize("camera_id", [None, 7])
-def test_get_camera_returns_camera_with_configuration_discovery(
-    media_service: tuple[str, "Queue[bytes]"],
-    camera_id: int | None,
-) -> None:
-    endpoint, requests = media_service
-
-    async def discover() -> None:
-        service = await Media.connect(endpoint)
-        camera = await service.get_camera(camera_id=camera_id)
-        assert isinstance(camera, Camera)
-        assert (camera.id, camera.name) == (7, "front")
-        configurations = await camera.get_stream_configurations()
-        assert configurations[0].camera_id == 7
-
-    asyncio.run(asyncio.wait_for(discover(), timeout=5))
-    request = camera_proto.StreamConfigurationRequest.FromString(requests.get(timeout=1))
-    assert request.camera_id == 7
-
-
-@pytest.mark.parametrize("media_service", ["no-cameras"], indirect=True)
-def test_get_camera_returns_none_when_no_cameras_are_available(
-    media_service: tuple[str, "Queue[bytes]"],
-) -> None:
-    async def discover() -> None:
-        service = await Media.connect(media_service[0])
-        assert await service.get_camera() is None
-        assert await service.get_camera(camera_id=None) is None
-
-    asyncio.run(asyncio.wait_for(discover(), timeout=5))
-
-
-@pytest.mark.parametrize(
-    "media_service, camera_id, error_type, message",
-    [
-        ("valid", 123, LookupError, "device 123 was not found"),
-        ("no-cameras", 123, LookupError, "device 123 was not found"),
-        ("unavailable-cameras", 123, RuntimeError, "PipeWire unavailable"),
-        ("unavailable-cameras", None, RuntimeError, "PipeWire unavailable"),
-    ],
-    indirect=["media_service"],
-)
-def test_get_camera_reports_lookup_and_service_errors(
-    media_service: tuple[str, "Queue[bytes]"],
-    camera_id: int | None,
-    error_type: type[Exception],
-    message: str,
-) -> None:
-    async def discover() -> None:
-        service = await Media.connect(media_service[0])
-        with pytest.raises(error_type, match=message):
-            await service.get_camera(camera_id=camera_id)
-
-    asyncio.run(asyncio.wait_for(discover(), timeout=5))
-
-
 def test_direct_construction_is_not_supported() -> None:
     with pytest.raises(TypeError):
         Media()
@@ -849,15 +733,12 @@ def test_stream_configuration_constructor_preserves_fields() -> None:
 
 
 def test_stream_configuration_api_is_exported() -> None:
-    assert not hasattr(Camera, "supported_formats")
-    assert callable(Media.get_stream_configurations)
     assert StreamConfiguration.__module__ == "cairn"
     assert StreamFormat.__module__ == "cairn"
 
 
-def test_camera_types_are_exported_from_package() -> None:
+def test_stream_types_are_exported_from_package() -> None:
     expected = {
-        "Camera",
         "FrameRate",
         "Resolution",
         "StreamConfiguration",
@@ -866,7 +747,6 @@ def test_camera_types_are_exported_from_package() -> None:
     }
 
     assert expected <= set(cairn.__all__)
-    assert cairn.Camera is Camera
     assert cairn.FrameRate is FrameRate
     assert cairn.Resolution is Resolution
     assert cairn.StreamConfiguration is StreamConfiguration
@@ -874,107 +754,6 @@ def test_camera_types_are_exported_from_package() -> None:
     assert cairn.StreamFormatFilter is StreamFormatFilter
 
 
-def test_get_stream_configurations_exposes_filter_arguments() -> None:
-    signature = inspect.signature(Camera.get_stream_configurations)
-
-    assert list(signature.parameters) == [
-        "self",
-        "resolution",
-        "pixel_format",
-        "frame_rate",
-    ]
-    assert signature.parameters["resolution"].default is None
-    assert signature.parameters["pixel_format"].default is None
-    assert signature.parameters["frame_rate"].default is None
-
-
 def test_stream_configuration_requires_all_fields() -> None:
     with pytest.raises(TypeError):
         StreamConfiguration()  # type: ignore[call-arg]
-
-
-@pytest.mark.parametrize("entry_point", ["camera", "service"])
-def test_get_stream_configurations_forwards_filters_and_converts_response(
-    media_service: tuple[str, Any], entry_point: str,
-) -> None:
-    endpoint, requests = media_service
-
-    async def discover() -> list[StreamConfiguration]:
-        if entry_point == "camera":
-            camera = await camera_from_service(endpoint)
-            result = camera.get_stream_configurations(
-                resolution=(1920, 1080),
-                pixel_format="RGB",
-                frame_rate=(30, 1),
-            )
-            assert inspect.isawaitable(result)
-            return await asyncio.wait_for(result, timeout=5)
-
-        service = await Media.connect(endpoint)
-        return service.get_stream_configurations(
-            7,
-            StreamFormatFilter(
-                resolution=Resolution(1920, 1080),
-                pixel_format="RGB",
-                frame_rate=FrameRate(30, 1),
-            ),
-        )
-
-    configurations = asyncio.run(discover())
-    request = camera_proto.StreamConfigurationRequest.FromString(
-        requests.get(timeout=1)
-    )
-
-    assert request.camera_id == 7
-    assert request.format.resolution == camera_proto.Resolution(width=1920, height=1080)
-    assert request.format.pixel_format == "RGB"
-    assert request.format.frame_rate == camera_proto.FrameRate(
-        numerator=30, denominator=1
-    )
-
-    assert isinstance(configurations, list)
-    assert len(configurations) == 1
-    configuration = configurations[0]
-    assert isinstance(configuration, StreamConfiguration)
-    assert configuration.target == "52"
-    assert configuration.camera_id == 7
-    assert isinstance(configuration.format, StreamFormat)
-    assert isinstance(configuration.format.resolution, Resolution)
-    assert configuration.format.resolution.width == 1920
-    assert configuration.format.resolution.height == 1080
-    assert configuration.format.pixel_format == "RGB"
-    assert isinstance(configuration.format.frame_rate, FrameRate)
-    assert configuration.format.frame_rate.numerator == 30
-    assert configuration.format.frame_rate.denominator == 1
-
-
-@pytest.mark.parametrize("media_service", ["empty"], indirect=True)
-def test_get_stream_configurations_returns_empty_list(
-    media_service: tuple[str, Any],
-) -> None:
-    endpoint, _requests = media_service
-
-    async def discover() -> None:
-        camera = await camera_from_service(endpoint)
-        service = await Media.connect(endpoint)
-        assert await asyncio.wait_for(camera.get_stream_configurations(), timeout=5) == []
-        assert service.get_stream_configurations(7) == []
-
-    asyncio.run(discover())
-
-
-@pytest.mark.parametrize("media_service", ["missing-format"], indirect=True)
-def test_get_stream_configurations_rejects_missing_format(
-    media_service: tuple[str, Any],
-) -> None:
-    endpoint, _requests = media_service
-
-    async def discover() -> None:
-        camera = await camera_from_service(endpoint)
-        with pytest.raises(RuntimeError, match="missing its format"):
-            await asyncio.wait_for(camera.get_stream_configurations(), timeout=5)
-        service = await Media.connect(endpoint)
-        with pytest.raises(RuntimeError, match="missing its format"):
-            service.get_stream_configurations(7)
-
-    asyncio.run(discover())

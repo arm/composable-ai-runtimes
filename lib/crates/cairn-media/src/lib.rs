@@ -14,8 +14,9 @@ mod media {
 #[cfg(test)]
 mod client_tests;
 
-pub use client::{Camera, Device, DeviceSelector, DeviceType, Media, MediaError};
+pub use client::{Device, DeviceSelector, DeviceType, Media, MediaError};
 pub use stream_configuration::{
     AudioFormat, DeviceStreamConfiguration, DeviceStreamFormat, DeviceStreamFormatFilter,
-    FrameRate, Resolution, StreamConfiguration, StreamFormat, StreamFormatFilter,
+    FrameRate, Resolution, StreamConfiguration, StreamConfigurationConversionError, StreamFormat,
+    StreamFormatFilter,
 };

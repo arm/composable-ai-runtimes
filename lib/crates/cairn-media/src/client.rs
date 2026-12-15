@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::media;
+use crate::media::DeviceType as ProtoDeviceType;
 use crate::media::media_service_client::MediaServiceClient;
-use crate::media::{DeviceType as ProtoDeviceType, ListRequest};
-use crate::stream_configuration::{
-    DeviceStreamConfiguration, DeviceStreamFormatFilter, StreamConfiguration, StreamFormatFilter,
-};
+use crate::stream_configuration::{DeviceStreamConfiguration, DeviceStreamFormatFilter};
 use tonic::Request;
 use tonic::transport::{Channel, Endpoint};
 use tonic_health::pb::{
@@ -130,31 +128,6 @@ impl Device {
     }
 }
 
-/// Describes a camera reported by the media service.
-pub struct Camera {
-    /// The camera identifier assigned by the service.
-    pub id: u64,
-    /// The human-readable camera name.
-    pub name: String,
-    service: Media,
-}
-
-impl Camera {
-    /// Discover configurations for this camera, optionally constrained by a filter.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MediaError::Transport`] if discovery fails, or
-    /// [`MediaError::InvalidResponse`] if the response is incomplete.
-    pub async fn get_stream_configurations(
-        &self,
-        filter: Option<StreamFormatFilter>,
-    ) -> Result<Vec<StreamConfiguration>, MediaError> {
-        let mut service = self.service.clone();
-        service.get_stream_configurations(self.id, filter).await
-    }
-}
-
 /// A client for discovering devices exposed by the Cairn media service.
 #[derive(Clone)]
 pub struct Media {
@@ -255,34 +228,6 @@ impl Media {
             .collect()
     }
 
-    /// Discover stream configurations for a camera, optionally filtered by format.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MediaError::Transport`] if the request fails, or
-    /// [`MediaError::InvalidResponse`] if the response omits a required
-    /// format, resolution, or frame rate.
-    pub async fn get_stream_configurations(
-        &mut self,
-        camera_id: u64,
-        filter: Option<StreamFormatFilter>,
-    ) -> Result<Vec<StreamConfiguration>, MediaError> {
-        let mut client = self.client.clone();
-        let response = client
-            .get_stream_configurations(Request::new(media::StreamConfigurationRequest {
-                camera_id,
-                format: filter.map(Into::into),
-            }))
-            .await
-            .map_err(map_tonic_status)?
-            .into_inner();
-        response
-            .configurations
-            .into_iter()
-            .map(StreamConfiguration::try_from)
-            .collect()
-    }
-
     /// Connects to the media service.
     ///
     /// Pass `None` to use the default endpoint, `http://127.0.0.1:50051`.
@@ -298,51 +243,5 @@ impl Media {
         Ok(Self {
             client: MediaServiceClient::new(channel),
         })
-    }
-
-    /// Returns the camera with the given ID, or the first listed camera when `None`.
-    ///
-    /// Returns `Ok(None)` if no ID is supplied and no cameras are available.
-    /// IDs identify PipeWire objects and may change after a reconnect or restart.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MediaError::NotFound`] if the requested ID is not present,
-    /// or [`MediaError::Transport`] when discovery fails.
-    pub async fn get_camera(
-        &mut self,
-        camera_id: Option<&u64>,
-    ) -> Result<Option<Camera>, MediaError> {
-        let mut cameras = self.list_cameras().await?.into_iter();
-        match camera_id {
-            Some(&id) => cameras
-                .find(|camera| camera.id == id)
-                .map(Some)
-                .ok_or(MediaError::NotFound(id)),
-            None => Ok(cameras.next()),
-        }
-    }
-
-    /// Returns metadata for the cameras currently reported by the service.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MediaError::Transport`] when the request fails.
-    pub async fn list_cameras(&mut self) -> Result<Vec<Camera>, MediaError> {
-        let mut client = self.client.clone();
-        let response = client
-            .list_cameras(Request::new(ListRequest {}))
-            .await
-            .map_err(map_tonic_status)?
-            .into_inner();
-        Ok(response
-            .cameras
-            .into_iter()
-            .map(|proto_camera| Camera {
-                id: proto_camera.id,
-                name: proto_camera.name,
-                service: self.clone(),
-            })
-            .collect())
     }
 }

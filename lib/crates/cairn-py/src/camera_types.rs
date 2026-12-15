@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use cairn::media;
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
+
+use crate::device_types::PyDeviceStreamConfiguration;
 
 /// Frame dimensions in pixels.
 #[gen_stub_pyclass(module = "cairn.media")]
@@ -134,7 +137,7 @@ impl PyStreamFormat {
     }
 }
 
-/// An immutable camera stream configuration, discovered or supplied by the caller.
+/// An immutable camera stream configuration for a consuming service.
 #[gen_stub_pyclass(module = "cairn.media")]
 #[pyclass(skip_from_py_object, module = "cairn", name = "StreamConfiguration")]
 #[derive(Clone)]
@@ -143,8 +146,17 @@ pub struct PyStreamConfiguration(pub(crate) media::StreamConfiguration);
 #[gen_stub_pymethods]
 #[pymethods]
 impl PyStreamConfiguration {
+    /// Convert a discovered video device configuration for Perception.
+    /// Preserves the target, device ID, and format. Raises ValueError for audio.
+    #[staticmethod]
+    fn from_device(configuration: &PyDeviceStreamConfiguration) -> PyResult<Self> {
+        media::StreamConfiguration::try_from(&configuration.0)
+            .map(Self)
+            .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
     /// Create a camera stream configuration from caller-supplied values.
-    /// Prefer Media.get_stream_configurations() to obtain configurations advertised by a camera. This constructor does not query the camera or validate format support.
+    /// This constructor does not query the camera or validate format support.
     #[new]
     fn new(target: String, camera_id: u64, format: PyRef<'_, PyStreamFormat>) -> Self {
         Self(media::StreamConfiguration::new(
@@ -191,12 +203,6 @@ impl PyStreamConfiguration {
                 denominator: format.frame_rate.denominator,
             },
         }
-    }
-}
-
-impl From<media::StreamConfiguration> for PyStreamConfiguration {
-    fn from(value: media::StreamConfiguration) -> Self {
-        Self(value)
     }
 }
 

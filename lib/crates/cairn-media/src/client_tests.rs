@@ -14,11 +14,10 @@ use tonic_health::ServingStatus;
 use super::media;
 use super::media::device_stream_configuration::Format;
 use super::media::media_service_server::{MediaService as ProtoMediaService, MediaServiceServer};
-use super::media::{Camera as ProtoCamera, ListCamerasResponse, ListRequest};
 use super::{
     AudioFormat, DeviceSelector, DeviceStreamConfiguration, DeviceStreamFormat,
     DeviceStreamFormatFilter, DeviceType, FrameRate, Media, MediaError, Resolution,
-    StreamConfiguration, StreamFormat, StreamFormatFilter,
+    StreamConfiguration, StreamConfigurationConversionError, StreamFormat, StreamFormatFilter,
 };
 
 #[test]
@@ -40,16 +39,6 @@ fn stream_configuration_preserves_supplied_fields() {
     assert_eq!(configuration.target(), "opaque/pipewire:target");
     assert_eq!(configuration.camera_id(), 7);
     assert_eq!(configuration.format(), &format);
-
-    let proto = media::StreamConfiguration::from(&configuration);
-    assert_eq!(proto.target, "opaque/pipewire:target");
-    assert_eq!(proto.camera_id, 7);
-    let format = proto.format.unwrap();
-    assert_eq!(format.pixel_format, "NV12");
-    let resolution = format.resolution.unwrap();
-    assert_eq!((resolution.width, resolution.height), (1920, 1080));
-    let rate = format.frame_rate.unwrap();
-    assert_eq!((rate.numerator, rate.denominator), (30_000, 1_001));
 }
 
 #[test]
@@ -179,20 +168,9 @@ impl ProtoMediaService for MockMediaService {
 
     async fn list_cameras(
         &self,
-        _request: Request<ListRequest>,
-    ) -> Result<Response<ListCamerasResponse>, Status> {
-        Ok(Response::new(ListCamerasResponse {
-            cameras: self
-                .devices
-                .clone()?
-                .into_iter()
-                .filter(|device| device.device_type == media::DeviceType::Camera as i32)
-                .map(|device| ProtoCamera {
-                    id: device.id,
-                    name: device.name,
-                })
-                .collect(),
-        }))
+        _request: Request<media::ListRequest>,
+    ) -> Result<Response<media::ListCamerasResponse>, Status> {
+        Err(Status::unimplemented("tests use device discovery"))
     }
 }
 
@@ -518,6 +496,13 @@ async fn configurations_preserve_filters_and_map_response_fields() {
         assert_eq!(configurations.len(), 1);
         assert_eq!(configurations[0].target(), format!("opaque:{}", device.id));
         assert_eq!(configurations[0].device_id(), device.id);
+        let camera_configuration = StreamConfiguration::try_from(&configurations[0]).unwrap();
+        assert_eq!(camera_configuration.target(), configurations[0].target());
+        assert_eq!(camera_configuration.camera_id(), device.id);
+        assert_eq!(
+            &DeviceStreamFormat::Video(camera_configuration.format().clone()),
+            configurations[0].format()
+        );
         assert_eq!(
             configurations[0].format(),
             &DeviceStreamFormat::Video(StreamFormat {
@@ -583,6 +568,10 @@ async fn audio_device_configurations_preserve_fields_and_connection() {
     drop(service);
     for device in devices {
         let configurations = device.get_stream_configurations(None).await.unwrap();
+        assert!(matches!(
+            StreamConfiguration::try_from(&configurations[0]),
+            Err(StreamConfigurationConversionError)
+        ));
         assert_eq!(
             configurations,
             [DeviceStreamConfiguration::new(

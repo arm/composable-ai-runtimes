@@ -9,14 +9,13 @@ Python interface for the Cairn library.
 Use this module to access Media, Notification, and Perception services.
 """
 
-from cairn.media import AudioFormat, Camera, Device, DeviceStreamConfiguration, DeviceStreamFormat, DeviceStreamFormatFilter, DeviceType, FrameRate, Media, Resolution, StreamConfiguration, StreamFormat, StreamFormatFilter
+from cairn.media import AudioFormat, Device, DeviceStreamConfiguration, DeviceStreamFormat, DeviceStreamFormatFilter, DeviceType, FrameRate, Media, Resolution, StreamConfiguration, StreamFormat, StreamFormatFilter
 from cairn.notifications import Notification, NotificationSubscription, Notifications
 from . import media
 from . import notifications
 from . import perception
 __all__ = [
     "AudioFormat",
-    "Camera",
     "Device",
     "DeviceStreamConfiguration",
     "DeviceStreamFormat",
