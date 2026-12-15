@@ -25,7 +25,11 @@ from media_smoke.compose import (
     is_compose_service_running,
     write_compose_diagnostics,
 )
-from media_smoke.grpc import classify_grpcurl_failure
+from media_smoke.grpc import (
+    CameraResponseError,
+    classify_grpcurl_failure,
+    parse_camera_output,
+)
 from media_smoke.helpers import with_timeout
 from media_smoke.media_service import MEDIA_STARTUP_FAILURE_PATTERN
 from media_smoke.network import can_connect_to_tcp
@@ -52,8 +56,8 @@ MEDIA_SERVICE_PROTO = (
     REPO_ROOT / "services" / "media" / "proto" / "media_service.proto"
 )
 MEDIA_SERVICE_PROTO_ARG = MEDIA_SERVICE_PROTO.name
-LIST_CAMERAS_METHOD = "cairn.media.v1.MediaService/ListCameras"
-GET_STREAM_CONFIGURATIONS_METHOD = "cairn.media.v1.MediaService/get_stream_configurations"
+LIST_DEVICES_METHOD = "cairn.media.v1.MediaService/ListDevices"
+GET_DEVICE_STREAM_CONFIGURATIONS_METHOD = "cairn.media.v1.MediaService/GetDeviceStreamConfigurations"
 STARTUP_TIMEOUT_SECONDS = 60
 CAMERA_DISCOVERY_TIMEOUT_SECONDS = 60
 POLL_INTERVAL_SECONDS = 2
@@ -108,21 +112,14 @@ def wait_for_camera_id(grpcurl_binary: str) -> str | int | None:
         "-max-time", "10",
         "-import-path", str(MEDIA_SERVICE_PROTO.parent),
         "-proto", MEDIA_SERVICE_PROTO_ARG,
-        "-d", "{}",
+        "-d", '{"deviceType": "DEVICE_TYPE_CAMERA"}',
         GRPC_TARGET,
-        LIST_CAMERAS_METHOD,
+        LIST_DEVICES_METHOD,
     )
     if result.returncode != 0:
         return None
-    try:
-        cameras = json.loads(result.stdout).get("cameras", [])
-    except (AttributeError, json.JSONDecodeError):
-        return None
-    if cameras and isinstance(cameras[0], dict):
-        camera_id = cameras[0].get("id")
-        if isinstance(camera_id, (str, int)):
-            return camera_id
-    return None
+    cameras = parse_camera_output(result.stdout)["devices"]
+    return cameras[0]["id"] if cameras else None
 
 
 @pytest.fixture(scope="module")
@@ -188,10 +185,13 @@ def test_camera_format_collection_failure(metadata: JsonObject) -> None:
         fail_with_result(metadata, "startup_readiness_failed", startup_message)
 
     grpcurl_binary = os.environ.get(GRPCURL_BINARY_ENV, GRPCURL_DEFAULT_BINARY)
-    camera_id = wait_for_camera_id(grpcurl_binary)
+    try:
+        camera_id = wait_for_camera_id(grpcurl_binary)
+    except CameraResponseError as err:
+        fail_with_result(metadata, "unexpected_list_cameras_response", str(err))
     if camera_id is None:
         fail_with_result(
-            metadata, "camera_discovery_timeout", "list_cameras did not return a camera before timeout"
+            metadata, "camera_discovery_timeout", "Camera discovery did not return a camera before timeout"
         )
     metadata["camera_id"] = camera_id
     result = run_command(
@@ -202,9 +202,9 @@ def test_camera_format_collection_failure(metadata: JsonObject) -> None:
         "-proto",
         MEDIA_SERVICE_PROTO_ARG,
         "-d",
-        json.dumps({"cameraId": camera_id}),
+        json.dumps({"deviceId": camera_id}),
         GRPC_TARGET,
-        GET_STREAM_CONFIGURATIONS_METHOD,
+        GET_DEVICE_STREAM_CONFIGURATIONS_METHOD,
     )
     output = f"{result.stdout}\n{result.stderr}"
     failure_result = classify_grpcurl_failure(result)

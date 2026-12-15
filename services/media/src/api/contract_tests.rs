@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-use super::parameters::{FrameRate, Resolution, StreamFormat, StreamFormatFilter};
+use super::parameters::{
+    DeviceStreamFormat, FrameRate, Resolution, StreamFormat, StreamFormatFilter,
+};
 use super::snapshot::SnapshotError;
 use super::{
     server::serving_health_service,
@@ -12,6 +14,8 @@ use super::{
     },
 };
 use crate::device::{Device, DeviceType};
+use media::device_stream_configuration::Format;
+use media::device_stream_configuration_request::Filter;
 use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle};
 use tokio_stream::wrappers::TcpListenerStream;
 use tonic::{Code, transport::Channel, transport::Server};
@@ -40,7 +44,8 @@ impl RunningServer {
     }
 }
 
-fn listed_devices(_device_type: Option<DeviceType>) -> Result<Vec<Device>, SnapshotError> {
+fn listed_devices(device_type: Option<DeviceType>) -> Result<Vec<Device>, SnapshotError> {
+    assert_eq!(device_type, Some(DeviceType::Camera));
     Ok(vec![
         Device {
             node_id: 7,
@@ -58,12 +63,13 @@ fn listed_devices(_device_type: Option<DeviceType>) -> Result<Vec<Device>, Snaps
 }
 
 fn camera_formats(
-    _camera_id: u64,
+    device_id: u64,
     _filter: Option<StreamFormatFilter>,
-) -> Result<(u64, Vec<StreamFormat>), SnapshotError> {
+) -> Result<(u64, Vec<DeviceStreamFormat>), SnapshotError> {
+    assert_eq!(device_id, TEST_CAMERA_ID);
     Ok((
         TEST_CAMERA_TARGET,
-        vec![StreamFormat {
+        vec![DeviceStreamFormat::Video(StreamFormat {
             resolution: Resolution {
                 width: 1920,
                 height: 1080,
@@ -73,14 +79,15 @@ fn camera_formats(
                 numerator: 30,
                 denominator: 1,
             },
-        }],
+        })],
     ))
 }
 
 fn requested_camera_formats(
-    _camera_id: u64,
+    device_id: u64,
     filter: Option<StreamFormatFilter>,
-) -> Result<(u64, Vec<StreamFormat>), SnapshotError> {
+) -> Result<(u64, Vec<DeviceStreamFormat>), SnapshotError> {
+    assert_eq!(device_id, TEST_CAMERA_ID);
     let filter = filter.expect("provider should receive the requested format filter");
     let resolution = filter
         .resolution
@@ -90,7 +97,7 @@ fn requested_camera_formats(
         .expect("provider should receive the requested frame rate");
     Ok((
         TEST_CAMERA_TARGET,
-        vec![StreamFormat {
+        vec![DeviceStreamFormat::Video(StreamFormat {
             resolution: Resolution {
                 width: resolution.width,
                 height: resolution.height,
@@ -100,28 +107,28 @@ fn requested_camera_formats(
                 numerator: frame_rate.numerator,
                 denominator: frame_rate.denominator,
             },
-        }],
+        })],
     ))
 }
 
 fn no_camera_formats(
-    _camera_id: u64,
+    _device_id: u64,
     _filter: Option<StreamFormatFilter>,
-) -> Result<(u64, Vec<StreamFormat>), SnapshotError> {
+) -> Result<(u64, Vec<DeviceStreamFormat>), SnapshotError> {
     Ok((TEST_CAMERA_TARGET, Vec::new()))
 }
 
 fn missing_camera_formats(
-    camera_id: u64,
+    device_id: u64,
     _filter: Option<StreamFormatFilter>,
-) -> Result<(u64, Vec<StreamFormat>), SnapshotError> {
-    Err(SnapshotError::NotFound(camera_id))
+) -> Result<(u64, Vec<DeviceStreamFormat>), SnapshotError> {
+    Err(SnapshotError::NotFound(device_id))
 }
 
 fn unavailable_camera_formats(
-    _camera_id: u64,
+    _device_id: u64,
     _filter: Option<StreamFormatFilter>,
-) -> Result<(u64, Vec<StreamFormat>), SnapshotError> {
+) -> Result<(u64, Vec<DeviceStreamFormat>), SnapshotError> {
     Err(SnapshotError::Unavailable(
         "fake provider unavailable".to_string(),
     ))
@@ -173,7 +180,7 @@ async fn start_server(provider: MediaServiceProvider) -> RunningServer {
 }
 
 #[tokio::test]
-async fn list_cameras_requests_camera_device_type() {
+async fn list_devices_requests_camera_device_type() {
     let mut server = start_server(MediaServiceProvider {
         list_devices: |device_type| {
             assert_eq!(device_type, Some(DeviceType::Camera));
@@ -183,57 +190,80 @@ async fn list_cameras_requests_camera_device_type() {
     })
     .await;
 
-    let response = server.client.list_cameras(media::ListRequest {}).await;
+    let response = server
+        .client
+        .list_devices(media::ListDevicesRequest {
+            device_type: Some(media::DeviceType::Camera.into()),
+        })
+        .await;
 
     server.shutdown().await;
 
-    let response = response.expect("list_cameras should succeed");
-    assert!(response.into_inner().cameras.is_empty());
+    let response = response.expect("list_devices should succeed");
+    assert!(response.into_inner().devices.is_empty());
 }
 
 #[tokio::test]
-async fn list_cameras_returns_provider_camera_identities() {
+async fn list_devices_returns_provider_camera_identities() {
     let mut server = start_server(MediaServiceProvider {
         list_devices: listed_devices,
         ..Default::default()
     })
     .await;
 
-    let response = server.client.list_cameras(media::ListRequest {}).await;
+    let response = server
+        .client
+        .list_devices(media::ListDevicesRequest {
+            device_type: Some(media::DeviceType::Camera.into()),
+        })
+        .await;
 
     server.shutdown().await;
 
-    let response = response.expect("list_cameras should succeed");
+    let response = response.expect("list_devices should succeed");
 
     let identities = response
         .into_inner()
-        .cameras
+        .devices
         .into_iter()
-        .map(|camera| (camera.id, camera.name))
+        .map(|device| (device.id, device.name, device.device_type))
         .collect::<Vec<_>>();
 
     assert_eq!(
         identities,
         vec![
-            (TEST_CAMERA_ID, "front-door".to_string()),
-            (202, "loading-bay".to_string())
+            (
+                TEST_CAMERA_ID,
+                "front-door".to_string(),
+                media::DeviceType::Camera.into(),
+            ),
+            (
+                202,
+                "loading-bay".to_string(),
+                media::DeviceType::Camera.into(),
+            )
         ]
     );
 }
 
 #[tokio::test]
-async fn list_cameras_maps_provider_failure_to_unavailable() {
+async fn list_devices_maps_provider_failure_to_unavailable() {
     let mut server = start_server(MediaServiceProvider {
         list_devices: unavailable_devices,
         ..Default::default()
     })
     .await;
 
-    let err = server.client.list_cameras(media::ListRequest {}).await;
+    let err = server
+        .client
+        .list_devices(media::ListDevicesRequest {
+            device_type: Some(media::DeviceType::Camera.into()),
+        })
+        .await;
 
     server.shutdown().await;
 
-    let err = err.expect_err("list_cameras should fail");
+    let err = err.expect_err("list_devices should fail");
 
     assert_eq!(err.code(), Code::Unavailable);
     assert_eq!(err.message(), "fake provider unavailable");
@@ -264,32 +294,32 @@ async fn health_check_reports_serving() {
 }
 
 #[tokio::test]
-async fn get_stream_configurations_returns_provider_formats() {
+async fn get_device_stream_configurations_returns_provider_formats() {
     let mut server = start_server(MediaServiceProvider {
-        list_camera_formats: camera_formats,
+        list_device_stream_formats: camera_formats,
         ..Default::default()
     })
     .await;
 
     let response = server
         .client
-        .get_stream_configurations(media::StreamConfigurationRequest {
-            camera_id: TEST_CAMERA_ID,
-            format: None,
+        .get_device_stream_configurations(media::DeviceStreamConfigurationRequest {
+            device_id: TEST_CAMERA_ID,
+            filter: None,
         })
         .await;
 
     server.shutdown().await;
 
     let configurations = response
-        .expect("get_stream_configurations should succeed")
+        .expect("get_device_stream_configurations should succeed")
         .into_inner()
         .configurations;
 
-    let expected = vec![media::StreamConfiguration {
+    let expected = vec![media::DeviceStreamConfiguration {
         target: TEST_CAMERA_TARGET.to_string(),
-        camera_id: TEST_CAMERA_ID,
-        format: Some(media::StreamFormat {
+        device_id: TEST_CAMERA_ID,
+        format: Some(Format::VideoFormat(media::StreamFormat {
             resolution: Some(media::Resolution {
                 width: 1920,
                 height: 1080,
@@ -299,16 +329,16 @@ async fn get_stream_configurations_returns_provider_formats() {
                 numerator: 30,
                 denominator: 1,
             }),
-        }),
+        })),
     }];
 
     assert_eq!(configurations, expected);
 }
 
 #[tokio::test]
-async fn get_stream_configurations_passes_filter_to_provider() {
+async fn get_device_stream_configurations_passes_filter_to_provider() {
     let mut server = start_server(MediaServiceProvider {
-        list_camera_formats: requested_camera_formats,
+        list_device_stream_formats: requested_camera_formats,
         ..Default::default()
     })
     .await;
@@ -326,48 +356,48 @@ async fn get_stream_configurations_passes_filter_to_provider() {
 
     let response = server
         .client
-        .get_stream_configurations(media::StreamConfigurationRequest {
-            camera_id: TEST_CAMERA_ID,
-            format: Some(requested_format.clone()),
+        .get_device_stream_configurations(media::DeviceStreamConfigurationRequest {
+            device_id: TEST_CAMERA_ID,
+            filter: Some(Filter::VideoFormat(requested_format.clone())),
         })
         .await;
 
     server.shutdown().await;
 
     let configurations = response
-        .expect("get_stream_configurations should succeed")
+        .expect("get_device_stream_configurations should succeed")
         .into_inner()
         .configurations;
     assert_eq!(
         configurations,
-        vec![media::StreamConfiguration {
+        vec![media::DeviceStreamConfiguration {
             target: TEST_CAMERA_TARGET.to_string(),
-            camera_id: TEST_CAMERA_ID,
-            format: Some(requested_format),
+            device_id: TEST_CAMERA_ID,
+            format: Some(Format::VideoFormat(requested_format)),
         }]
     );
 }
 
 #[tokio::test]
-async fn get_stream_configurations_returns_empty_response() {
+async fn get_device_stream_configurations_returns_empty_response() {
     let mut server = start_server(MediaServiceProvider {
-        list_camera_formats: no_camera_formats,
+        list_device_stream_formats: no_camera_formats,
         ..Default::default()
     })
     .await;
 
     let response = server
         .client
-        .get_stream_configurations(media::StreamConfigurationRequest {
-            camera_id: TEST_CAMERA_ID,
-            format: None,
+        .get_device_stream_configurations(media::DeviceStreamConfigurationRequest {
+            device_id: TEST_CAMERA_ID,
+            filter: None,
         })
         .await;
 
     server.shutdown().await;
 
     let configurations = response
-        .expect("get_stream_configurations should succeed")
+        .expect("get_device_stream_configurations should succeed")
         .into_inner()
         .configurations;
 
@@ -375,75 +405,75 @@ async fn get_stream_configurations_returns_empty_response() {
 }
 
 #[tokio::test]
-async fn get_stream_configurations_maps_not_found() {
+async fn get_device_stream_configurations_maps_not_found() {
     let mut server = start_server(MediaServiceProvider {
-        list_camera_formats: missing_camera_formats,
+        list_device_stream_formats: missing_camera_formats,
         ..Default::default()
     })
     .await;
 
     let err = server
         .client
-        .get_stream_configurations(media::StreamConfigurationRequest {
-            camera_id: TEST_CAMERA_ID,
-            format: None,
+        .get_device_stream_configurations(media::DeviceStreamConfigurationRequest {
+            device_id: TEST_CAMERA_ID,
+            filter: None,
         })
         .await;
 
     server.shutdown().await;
 
-    let err = err.expect_err("get_stream_configurations should fail");
+    let err = err.expect_err("get_device_stream_configurations should fail");
 
     assert_eq!(err.code(), Code::NotFound);
     assert_eq!(
         err.message(),
-        format!("camera {TEST_CAMERA_ID} was not found")
+        format!("device {TEST_CAMERA_ID} was not found")
     );
 }
 
 #[tokio::test]
-async fn get_stream_configurations_rejects_invalid_request() {
+async fn get_device_stream_configurations_rejects_invalid_request() {
     let mut server = start_server(MediaServiceProvider {
-        list_camera_formats: camera_formats,
+        list_device_stream_formats: |_, _| panic!("invalid requests must not query the provider"),
         ..Default::default()
     })
     .await;
 
     let err = server
         .client
-        .get_stream_configurations(media::StreamConfigurationRequest {
-            camera_id: 0,
-            format: None,
+        .get_device_stream_configurations(media::DeviceStreamConfigurationRequest {
+            device_id: 0,
+            filter: None,
         })
         .await;
 
     server.shutdown().await;
 
-    let err = err.expect_err("get_stream_configurations should fail");
+    let err = err.expect_err("get_device_stream_configurations should fail");
 
     assert_eq!(err.code(), Code::InvalidArgument);
-    assert_eq!(err.message(), "camera_id must be greater than zero");
+    assert_eq!(err.message(), "device_id must be greater than zero");
 }
 
 #[tokio::test]
-async fn get_stream_configurations_maps_provider_failure_to_unavailable() {
+async fn get_device_stream_configurations_maps_provider_failure_to_unavailable() {
     let mut server = start_server(MediaServiceProvider {
-        list_camera_formats: unavailable_camera_formats,
+        list_device_stream_formats: unavailable_camera_formats,
         ..Default::default()
     })
     .await;
 
     let err = server
         .client
-        .get_stream_configurations(media::StreamConfigurationRequest {
-            camera_id: TEST_CAMERA_ID,
-            format: None,
+        .get_device_stream_configurations(media::DeviceStreamConfigurationRequest {
+            device_id: TEST_CAMERA_ID,
+            filter: None,
         })
         .await;
 
     server.shutdown().await;
 
-    let err = err.expect_err("get_stream_configurations should fail");
+    let err = err.expect_err("get_device_stream_configurations should fail");
 
     assert_eq!(err.code(), Code::Unavailable);
     assert_eq!(err.message(), "fake provider unavailable");

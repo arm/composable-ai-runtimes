@@ -28,15 +28,16 @@ COMMAND_OUTPUT_SUMMARY_LIMIT = 1000
 
 
 class CameraJson(TypedDict):
+    id: str | int | None
     name: str
 
 
-class ListCamerasJson(TypedDict):
-    cameras: list[CameraJson]
+class CameraDevicesJson(TypedDict):
+    devices: list[CameraJson]
 
 
 class CameraResponseError(ValueError):
-    """The list-cameras response does not match its JSON contract."""
+    """The camera-filtered device response does not match its JSON contract."""
 
 
 def classify_grpcurl_failure(result: CommandResult) -> str:
@@ -57,18 +58,25 @@ def summarize_command_output(result: CommandResult) -> str:
 
 def parse_camera(value: object) -> CameraJson:
     if not isinstance(value, dict):
-        raise CameraResponseError("list-cameras response included a non-object camera")
+        raise CameraResponseError("device listing response included a non-object camera")
+
+    # grpcurl omits deviceType for cameras, the protobuf enum's default.
+    if "deviceType" in value and value["deviceType"] != "DEVICE_TYPE_CAMERA":
+        raise CameraResponseError(
+            f"camera-filtered ListDevices returned device type {value['deviceType']!r}"
+        )
 
     name = value.get("name")
     if not isinstance(name, str):
         raise CameraResponseError(
-            "list-cameras response included a non-string camera name"
+            "device listing response included a non-string camera name"
         )
 
-    return {"name": name}
+    camera_id = value.get("id")
+    return {"id": camera_id if isinstance(camera_id, (str, int)) else None, "name": name}
 
 
-def parse_camera_output(stdout: str) -> ListCamerasJson:
+def parse_camera_output(stdout: str) -> CameraDevicesJson:
     try:
         document = json.loads(stdout)
     except json.JSONDecodeError as err:
@@ -76,27 +84,27 @@ def parse_camera_output(stdout: str) -> ListCamerasJson:
     if not isinstance(document, dict):
         raise CameraResponseError("grpcurl JSON output is not an object.")
 
-    cameras = document.get("cameras", [])
+    cameras = document.get("devices", [])
     if not isinstance(cameras, list):
         raise CameraResponseError(
-            "list-cameras response did not include a cameras list"
+            "device listing response did not include a devices list"
         )
 
-    return {"cameras": [parse_camera(camera) for camera in cameras]}
+    return {"devices": [parse_camera(camera) for camera in cameras]}
 
 
 def validate_camera_names(
-    document: ListCamerasJson, expected_name_pattern: str | None
+    document: CameraDevicesJson, expected_name_pattern: str | None
 ) -> tuple[bool, str]:
-    cameras = document["cameras"]
+    cameras = document["devices"]
     if not cameras:
-        return False, "list-cameras response did not include any cameras"
+        return False, "device listing response did not include any cameras"
 
     names: list[str] = []
     for camera in cameras:
         name = camera["name"]
         if not name.strip():
-            return False, "list-cameras response included an empty camera name"
+            return False, "device listing response included an empty camera name"
         names.append(name)
 
     if expected_name_pattern:

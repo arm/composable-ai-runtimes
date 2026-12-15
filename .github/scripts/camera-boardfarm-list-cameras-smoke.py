@@ -57,7 +57,7 @@ MEDIA_SERVICE_PROTO = (
     REPO_ROOT / "services" / "media" / "proto" / "media_service.proto"
 )
 MEDIA_SERVICE_PROTO_ARG = MEDIA_SERVICE_PROTO.name
-LIST_CAMERAS_METHOD = "cairn.media.v1.MediaService/ListCameras"
+LIST_DEVICES_METHOD = "cairn.media.v1.MediaService/ListDevices"
 
 JsonObject = dict[str, object]
 
@@ -127,9 +127,9 @@ def run_grpcurl_list_cameras() -> CommandResult:
         "-proto",
         MEDIA_SERVICE_PROTO_ARG,
         "-d",
-        "{}",
+        '{"deviceType": "DEVICE_TYPE_CAMERA"}',
         GRPC_TARGET,
-        LIST_CAMERAS_METHOD,
+        LIST_DEVICES_METHOD,
     )
 
 
@@ -208,7 +208,7 @@ def verify_list_cameras_output(
         document,
         expected_name_pattern,
     )
-    metadata["camera_count"] = len(document["cameras"])
+    metadata["camera_count"] = len(document["devices"])
     metadata["list_cameras_validation_result"] = validation_reason
     return valid, validation_reason
 
@@ -236,7 +236,7 @@ def verify_camera_discovery_via_grpc(metadata: JsonObject) -> None:
                     metadata,
                     result,
                     (
-                        "grpcurl list-cameras call failed with "
+                        "grpcurl camera discovery call failed with "
                         f"{result}. See list-cameras-command.txt.\n"
                         f"{summarize_command_output(grpcurl_result)}"
                     ),
@@ -244,7 +244,7 @@ def verify_camera_discovery_via_grpc(metadata: JsonObject) -> None:
 
             last_result = result
             last_message = (
-                "grpcurl list-cameras call did not become ready before timeout: "
+                "grpcurl camera discovery call did not become ready before timeout: "
                 f"{result}. See list-cameras-command.txt."
             )
             metadata["list_cameras_validation_result"] = result
@@ -296,6 +296,14 @@ def metadata(compose_runtime: ComposeRuntime) -> Iterator[JsonObject]:
             TEST_RESULTS_DIR,
             "metadata.json",
             json.dumps(metadata, indent=2, sort_keys=True),
+        )
+
+
+def test_camera_listing_rejects_mixed_device_types() -> None:
+    with pytest.raises(CameraResponseError, match="DEVICE_TYPE_MICROPHONE"):
+        parse_camera_output(
+            '{"devices": [{"id": "7", "name": "Webcam"}, '
+            '{"id": "8", "name": "USB Mic", "deviceType": "DEVICE_TYPE_MICROPHONE"}]}'
         )
 
 

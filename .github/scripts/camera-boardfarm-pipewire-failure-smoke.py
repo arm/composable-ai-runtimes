@@ -46,7 +46,7 @@ GRPCURL_BINARY_ENV = "GRPCURL_BIN"
 GRPCURL_DEFAULT_BINARY = "grpcurl"
 MEDIA_SERVICE_PROTO = REPO_ROOT / "services" / "media" / "proto" / "media_service.proto"
 MEDIA_SERVICE_PROTO_ARG = MEDIA_SERVICE_PROTO.name
-LIST_CAMERAS_METHOD = "cairn.media.v1.MediaService/ListCameras"
+LIST_DEVICES_METHOD = "cairn.media.v1.MediaService/ListDevices"
 STARTUP_TIMEOUT_SECONDS = 60
 POLL_INTERVAL_SECONDS = 2
 PIPEWIRE_SOCKET_PATH = "/run/pipewire/pipewire-0"
@@ -190,9 +190,9 @@ def test_camera_boardfarm_pipewire_failure_smoke(metadata: JsonObject) -> None:
         "-proto",
         MEDIA_SERVICE_PROTO_ARG,
         "-d",
-        "{}",
+        '{"deviceType": "DEVICE_TYPE_CAMERA"}',
         GRPC_TARGET,
-        LIST_CAMERAS_METHOD,
+        LIST_DEVICES_METHOD,
     )
     grpc_output = f"{grpcurl_result.stdout}\n{grpcurl_result.stderr}"
     grpc_failure_result = classify_grpcurl_failure(grpcurl_result)
@@ -211,13 +211,13 @@ def test_camera_boardfarm_pipewire_failure_smoke(metadata: JsonObject) -> None:
         fail_with_result(
             metadata,
             "list_cameras_unexpectedly_succeeded",
-            "list_cameras unexpectedly succeeded after PipeWire failure injection.",
+            "Camera discovery unexpectedly succeeded after PipeWire failure injection.",
         )
     if grpc_failure_result != "pipewire_discovery_failed":
         fail_with_result(
             metadata,
             "list_cameras_missing_unavailable",
-            "list_cameras did not return gRPC UNAVAILABLE. "
+            "Camera-filtered ListDevices did not return gRPC UNAVAILABLE after PipeWire failure injection. "
             "See list-cameras-command.txt.\n"
             f"{summarize_command_output(grpcurl_result)}",
         )
@@ -225,14 +225,14 @@ def test_camera_boardfarm_pipewire_failure_smoke(metadata: JsonObject) -> None:
         fail_with_result(
             metadata,
             "list_cameras_missing_pipewire_failure",
-            "list_cameras failure did not mention PipeWire. "
+            "Camera discovery failure did not mention PipeWire. "
             "See list-cameras-command.txt.",
         )
 
     logs = get_compose_logs(COMPOSE_FILE, cwd=REPO_ROOT)
     write_text_artifact(TEST_RESULTS_DIR, "compose-actionable-log-scan.txt", logs)
     metadata["actionable_pipewire_logs_observed"] = (
-        "failed to list cameras" in logs and PIPEWIRE_LOG_PATTERN.search(logs) is not None
+        "failed to list devices" in logs and PIPEWIRE_LOG_PATTERN.search(logs) is not None
     )
     if not metadata["actionable_pipewire_logs_observed"]:
         fail_with_result(
