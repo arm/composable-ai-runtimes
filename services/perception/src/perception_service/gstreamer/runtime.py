@@ -11,7 +11,8 @@ import gi
 from loguru import logger
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst
+gi.require_version("GstApp", "1.0")
+from gi.repository import Gst, GstApp
 
 from perception_service.gstreamer.glib_dispatcher import (
     GLibTaskDispatcher,
@@ -26,7 +27,11 @@ from perception_service.gstreamer.errors import (
     PipelineError,
     RuntimeUnavailableError,
 )
+from perception_service.gstreamer.result_reader import ResultReader
 from perception_service.gstreamer.runtime_policy import validate_runtime_limits
+from perception_service.workflow.stages.inference_result_export import (
+    INFERENCE_RESULT_EXPORT_SINK,
+)
 from perception_service.pipeline_types import (
     PipelineEventSink,
     RuntimePipelineEvent,
@@ -46,6 +51,7 @@ class ManagedPipeline:
     signal_watch_added: bool = False
     bus_handler_id: int | None = None
     null_state_confirmed: bool = False
+    result_reader: ResultReader | None = None
 
     def emit_event(
         self,
@@ -126,9 +132,12 @@ def _release_bus_resources(managed: ManagedPipeline) -> None:
 
 def _process_bus_message(managed: ManagedPipeline, message: Gst.Message) -> None:
     if message.type == Gst.MessageType.ERROR:
+        error_message = _error_message(message)
+        if managed.result_reader is not None:
+            managed.result_reader.fail(error_message)
         managed.emit_event(
             RuntimePipelineEventKind.ERROR,
-            _error_message(message),
+            error_message,
             message.src.get_name() if message.src is not None else None,
         )
         _log_bus_message(managed.session_id, message)
@@ -206,6 +215,9 @@ class GStreamerRuntime:
 
             pipeline = parse_pipeline(description)
             bus = pipeline.get_bus()
+            sink = pipeline.get_by_name(INFERENCE_RESULT_EXPORT_SINK)
+            if sink is not None and not isinstance(sink, GstApp.AppSink):
+                raise TypeError(f"{INFERENCE_RESULT_EXPORT_SINK!r} must be an AppSink")
         except Exception as error:
             event_sink(
                 RuntimePipelineEvent(
@@ -219,6 +231,9 @@ class GStreamerRuntime:
             bus=bus,
             session_id=session_id,
             event_sink=event_sink,
+            result_reader=(
+                ResultReader(sink, self._dispatcher) if sink is not None else None
+            ),
         )
         self._pipelines[session_id] = managed
 
@@ -333,6 +348,8 @@ class GStreamerRuntime:
         self,
         managed: ManagedPipeline,
     ) -> None:
+        if managed.result_reader is not None:
+            managed.result_reader.stop()
         self._set_pipeline_null(managed)
         self._release_pipeline(managed)
 
@@ -340,6 +357,8 @@ class GStreamerRuntime:
         self,
         managed: ManagedPipeline,
     ) -> None:
+        if managed.result_reader is not None:
+            managed.result_reader.stop()
         _release_bus_resources(managed)
 
         managed.emit_event(RuntimePipelineEventKind.RELEASED)
@@ -439,6 +458,8 @@ class GStreamerRuntime:
         stopping: list[ManagedPipeline] = []
 
         for managed in self._pipelines.values():
+            if managed.result_reader is not None:
+                managed.result_reader.stop()
             if managed.null_state_confirmed:
                 stopping.append(managed)
                 continue

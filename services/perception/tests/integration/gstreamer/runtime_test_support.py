@@ -38,6 +38,7 @@ def mock_pipeline_with_failed_first_stop() -> MagicMock:
     bus.connect.return_value = 1
     pipeline = MagicMock()
     pipeline.get_bus.return_value = bus
+    pipeline.get_by_name.return_value = None
     pipeline.set_state.side_effect = [
         GstRuntime.StateChangeReturn.SUCCESS,
         GstRuntime.StateChangeReturn.SUCCESS,

@@ -8,6 +8,9 @@ from perception_service._proto.perception.v1.perception_pb2 import (
 from perception_service.workflow.stage import StageDefinition
 
 
+INFERENCE_RESULT_EXPORT_SINK = "inference_result_export_sink"
+
+
 class InferenceResultExportStageDefinition(StageDefinition):
     name = "inferenceresultexport"
     role = RESOLVED_STAGE_ROLE_OUTPUT
@@ -23,7 +26,7 @@ class InferenceResultExportStageDefinition(StageDefinition):
             "max-size-time=0 leaky=downstream ! videoconvert ! "
             'capsfilter name=inference_result_export_caps '
             'caps="video/x-raw,format={BGRA,RGBA,BGR,RGB,GRAY8}" ! '
-            "appsink name=inference_result_export_sink max-buffers=1 drop=true "
+            f"appsink name={INFERENCE_RESULT_EXPORT_SINK} max-buffers=1 drop=true "
             "sync=false wait-on-eos=false emit-signals=false "
             "inference_result_export. ! queue",
         )

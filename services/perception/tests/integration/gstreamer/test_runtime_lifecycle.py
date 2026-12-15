@@ -76,6 +76,7 @@ def test_failed_startup_cleanup_is_retried_during_shutdown(
     bus.connect.return_value = 1
     failed_pipeline = MagicMock()
     failed_pipeline.get_bus.return_value = bus
+    failed_pipeline.get_by_name.return_value = None
     failed_pipeline.set_state.side_effect = [
         GstRuntime.StateChangeReturn.SUCCESS,
         GstRuntime.StateChangeReturn.ASYNC,
