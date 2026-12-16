@@ -34,19 +34,10 @@ impl PerceptionResponse {
                 frame: None,
             });
         };
-        let bytes_per_pixel = match frame.format() {
-            PixelFormat::Gray8 => 1,
-            PixelFormat::RGB8 | PixelFormat::BGR8 => 3,
-            PixelFormat::RGBA8 | PixelFormat::BGRA8 => 4,
-            _ => {
-                return Err(PerceptionError::InvalidResponse(
-                    "perception response has an unrecognized pixel format".into(),
-                ));
-            }
-        };
+        let channels = channels_for_format(frame.format())?;
         let expected_size = u64::from(frame.width())
             .checked_mul(u64::from(frame.height()))
-            .and_then(|pixels| pixels.checked_mul(bytes_per_pixel))
+            .and_then(|pixels| pixels.checked_mul(u64::from(channels)))
             .and_then(|bytes| usize::try_from(bytes).ok());
         if expected_size != Some(frame.data().len()) {
             return Err(PerceptionError::InvalidResponse(format!(
@@ -65,6 +56,16 @@ impl PerceptionResponse {
 }
 
 impl PerceptionFrame {
+    pub fn channels(&self) -> u32 {
+        let result = flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
+            .expect("PerceptionFrame must contain a valid FlatBuffer");
+        let frame = result
+            .frame()
+            .expect("PerceptionFrame response must contain a frame");
+        channels_for_format(frame.format())
+            .expect("PerceptionFrame must contain a recognized pixel format")
+    }
+
     pub fn width(&self) -> u32 {
         flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
             .expect("PerceptionFrame must contain a valid FlatBuffer")
@@ -102,4 +103,17 @@ impl AsRef<[u8]> for PerceptionFrame {
     fn as_ref(&self) -> &[u8] {
         self.bytes()
     }
+}
+
+fn channels_for_format(format: PixelFormat) -> Result<u32, PerceptionError> {
+    Ok(match format {
+        PixelFormat::Gray8 => 1,
+        PixelFormat::RGB8 | PixelFormat::BGR8 => 3,
+        PixelFormat::RGBA8 | PixelFormat::BGRA8 => 4,
+        _ => {
+            return Err(PerceptionError::InvalidResponse(
+                "perception response has an unrecognized pixel format".into(),
+            ));
+        }
+    })
 }
