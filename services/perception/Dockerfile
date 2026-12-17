@@ -3,6 +3,7 @@
 
 ARG PYTHON_IMAGE=docker.io/library/python:3.13.17-slim-trixie@sha256:19ed48e5e9c132082510ba9efb11bc2098d582f610374670fa30b6b17026617b
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.5@sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff
+ARG RUST_IMAGE=docker.io/library/rust:1.99.1-trixie@sha256:931c2c0531a8b143e044f0f3914dfe802f15bb3d1955f0b657e9359327ac2ffc
 ARG PIPEWIRE_VERSION=1.6.11
 # Stable 1.6 backport of libcamera 0.8 support, not yet in a release tag.
 ARG PIPEWIRE_COMMIT=15c4a92ceae560a4e8c6c14b8c338db075860a57
@@ -12,6 +13,8 @@ FROM ${PYTHON_IMAGE} AS package-repositories
 FROM ghcr.io/grpc-ecosystem/grpc-health-probe:v0.4.51@sha256:cc4ff9327e602119103bedef448eec26f8ba02bce5c81107cb3685c360c4a6c0 AS grpc-health-probe
 
 FROM ${UV_IMAGE} AS uv
+
+FROM ${RUST_IMAGE} AS iceoryx-python-toolchain
 
 FROM package-repositories AS opk-package-acquisition
 
@@ -128,6 +131,15 @@ WORKDIR /app
 
 FROM pipewire-client-build AS python-dependencies
 
+ENV RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/opt/cargo \
+    PATH=/opt/cargo/bin:$PATH
+COPY --from=iceoryx-python-toolchain /usr/local/rustup /opt/rustup
+COPY --from=iceoryx-python-toolchain /usr/local/cargo /opt/cargo
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends libclang-dev=1:19.0-63 \
+  && rm -rf /var/lib/apt/lists/*
+
 ARG PERCEPTION_PYPROJECT=pyproject.toml
 ARG PERCEPTION_UV_LOCK=uv.lock
 
@@ -149,6 +161,8 @@ COPY ${PERCEPTION_PYPROJECT} /workspace/services/perception/pyproject.toml
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=cache,target=/opt/cargo/registry \
+    --mount=type=cache,target=/opt/cargo/git \
   uv sync --project /workspace/services/perception --package perception-service --locked --no-dev --no-install-workspace
 
 COPY scripts/docker/install_loguru_license.py /tmp/
@@ -227,3 +241,18 @@ LABEL org.opencontainers.image.licenses="Apache-2.0"
 COPY LICENSE /usr/share/licenses/cairn/LICENSE
 COPY THIRD-PARTY-DISCLAIMER.txt /THIRD-PARTY-DISCLAIMER.txt
 COPY notices/ /usr/share/licenses/cairn/
+# These releases omit installed license files; verify the upstream texts at build time.
+USER root
+ADD --checksum=sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 \
+  https://raw.githubusercontent.com/google/flatbuffers/v25.12.19/LICENSE \
+  /usr/share/licenses/cairn/python/flatbuffers-25.12.19/LICENSE
+ADD --checksum=sha256:23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 \
+  https://raw.githubusercontent.com/eclipse-iceoryx/iceoryx2/v0.10.1/LICENSE-MIT \
+  /usr/share/licenses/cairn/python/iceoryx2-0.10.1/LICENSE
+ADD --checksum=sha256:62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a \
+  https://raw.githubusercontent.com/eclipse-iceoryx/iceoryx2/v0.10.1/LICENSE-APACHE \
+  /usr/share/licenses/cairn/python/iceoryx2-0.10.1/LICENSE-APACHE
+RUN chmod 0644 \
+  /usr/share/licenses/cairn/python/flatbuffers-25.12.19/LICENSE \
+  /usr/share/licenses/cairn/python/iceoryx2-0.10.1/LICENSE*
+USER perception-service

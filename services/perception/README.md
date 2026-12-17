@@ -28,6 +28,10 @@ sudo apt-get install \
   pkg-config
 ```
 
+On ARM64 Linux, also install [Rust and Cargo](https://www.rust-lang.org/tools/install)
+and `libclang-dev` to build iceoryx2 from source. The Docker build supplies
+these dependencies for you.
+
 Run service-specific commands from `services/perception`.
 
 Initialize the project environment:

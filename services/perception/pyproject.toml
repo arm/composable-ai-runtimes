@@ -8,9 +8,10 @@ description = "Deploy and manage perception workflows using Cairn camera sources
 readme = "README.md"
 requires-python = ">=3.13.17,<3.14"
 dependencies = [
-    "flatbuffers==25.9.23",
+    "flatbuffers==25.12.19",
     "grpcio==1.84.1",
     "grpcio-health-checking==1.83.0",
+    "iceoryx2==0.10.1",
     "jsonschema==4.26.0",
     "loguru==0.7.3",
     "numpy==2.4.2",
