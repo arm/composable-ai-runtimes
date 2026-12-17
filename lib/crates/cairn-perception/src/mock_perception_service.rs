@@ -275,6 +275,10 @@ impl MockServerHandle {
         if let MockGetResponse::Success(session) = &response {
             self.create_iceoryx_service(&session.id);
         }
+        self.set_get_response_for_existing_session(response);
+    }
+
+    pub(crate) fn set_get_response_for_existing_session(&self, response: MockGetResponse) {
         *self
             .get_response
             .lock()

@@ -36,7 +36,7 @@ files = { glob = ["**/*.rs", "**/Cargo.toml"] }
 id = "cargo-test-opk-sdk-v1"
 name = "cargo test (OPK SDK 1.2)"
 language = "system"
-entry = "cargo test --manifest-path opk-v1/Cargo.toml -p arm-cairn-perception --lib"
+entry = "cargo test --manifest-path opk-v1/Cargo.toml -p arm-cairn-perception --lib --tests"
 pass_filenames = false
 stages = ["pre-push"]
 files = { glob = ["**/*.rs", "**/Cargo.toml"] }

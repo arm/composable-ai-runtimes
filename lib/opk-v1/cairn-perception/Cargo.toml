@@ -12,6 +12,11 @@ license.workspace = true
 name = "cairn_perception"
 path = "../../crates/cairn-perception/src/lib.rs"
 
+[[test]]
+name = "frame_reception"
+path = "../../crates/cairn-perception/tests/frame_reception.rs"
+required-features = ["perception-results"]
+
 [features]
 default = ["opk-sdk-v1", "perception-results"]
 perception-results = ["dep:iceoryx2"]

@@ -60,8 +60,8 @@ jobs:
       - name: Run Python bindings integration tests
         run: uv run --package arm-cairn python -m pytest -m "not e2e" tests
 
-      - name: Run OPK SDK 1.2 Rust decoder tests
-        run: cargo test --manifest-path opk-v1/Cargo.toml -p arm-cairn-perception --lib
+      - name: Run OPK SDK 1.2 Rust tests
+        run: cargo test --manifest-path opk-v1/Cargo.toml -p arm-cairn-perception --lib --tests
 
       - name: Run SDK 1.0 Python decoder tests
         run: >-
