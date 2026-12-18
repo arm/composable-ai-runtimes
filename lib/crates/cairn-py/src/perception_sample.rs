@@ -42,6 +42,7 @@ fn frame_to_numpy(py: Python<'_>, frame: PerceptionFrame) -> PyResult<(Py<PyArra
     Ok((array.unbind(), pixel_format))
 }
 
+/// One sample acquired on entry to a ``ResultRequest`` context.
 #[gen_stub_pyclass]
 #[pyclass(weakref, module = "cairn.perception", name = "PerceptionSample")]
 pub(crate) struct PyPerceptionSample {
@@ -78,16 +79,24 @@ impl PyPerceptionSample {
 #[gen_stub_pymethods]
 #[pymethods]
 impl PyPerceptionSample {
+    /// One decoded ``PerceptionResult``, which can contain multiple entries.
+    /// The current frame-only service sets ``sample.result`` to ``None``.
     #[getter]
     fn result(&self, py: Python<'_>) -> Option<Py<PyPerceptionResult>> {
         self.result.as_ref().map(|result| result.clone_ref(py))
     }
 
+    /// Read-only NumPy ``uint8`` array with shape ``(height, width, channels)``.
+    /// Exiting the ``async with`` block sets ``sample.frame`` to ``None``, even on error.
+    /// A retained array or slice stays valid and holds the transport buffer,
+    /// which can prevent delivery of new frames. To release the buffer and keep
+    /// a writable image, save only ``sample.frame.copy()`` inside the block.
     #[getter]
     fn frame(&self, py: Python<'_>) -> Option<Py<PyArray3<u8>>> {
         self.frame.as_ref().map(|frame| frame.clone_ref(py))
     }
 
+    /// Pixel format of the original frame (BGRA, RGBA, RGB, BGR, or GRAY).
     #[getter]
     fn pixel_format(&self) -> Option<&str> {
         self.pixel_format.as_deref()
@@ -101,6 +110,11 @@ struct PendingRequest {
     timeout: Duration,
 }
 
+/// Single-use async context manager that yields one ``PerceptionSample``.
+/// On sessions that support frame access, use
+/// ``async with session.get_result() as sample:``. Frames are included by
+/// default. Passing ``include_frame=False`` raises ``ValueError``.
+/// Acquisition and the timeout (2.0 seconds by default) start on context entry.
 #[cfg(feature = "perception-results")]
 #[gen_stub_pyclass]
 #[pyclass(module = "cairn.perception", name = "ResultRequest")]
@@ -128,6 +142,7 @@ impl PyResultRequest {
 #[gen_stub_pymethods]
 #[pymethods]
 impl PyResultRequest {
+    /// Acquire one sample. Reusing this request raises ``RuntimeError``.
     #[gen_stub(override_return_type(type_repr = "collections.abc.Awaitable[PerceptionSample]", imports = ("collections.abc",)))]
     fn __aenter__<'py>(
         mut slf: PyRefMut<'_, Self>,
@@ -159,6 +174,7 @@ impl PyResultRequest {
         })
     }
 
+    /// Clear ``sample.frame`` and propagate any exception from the ``async with`` block.
     #[gen_stub(override_return_type(type_repr = "collections.abc.Awaitable[bool]", imports = ("collections.abc",)))]
     fn __aexit__<'py>(
         &mut self,

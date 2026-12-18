@@ -448,8 +448,7 @@ pub struct PyPerceptionSession(RustPerceptionSession);
 #[pymethods]
 impl PyPerceptionSession {
     /// Request a frame through an async context manager.
-    /// Requires the OPK v1 bindings with ``perception-results`` enabled
-    /// and a service that supports shared-memory frame access.
+    /// Requires a service that supports shared-memory frame access.
     /// Frames are included by default.
     /// Passing ``include_frame=False`` raises ``ValueError``.
     #[cfg(feature = "perception-results")]
