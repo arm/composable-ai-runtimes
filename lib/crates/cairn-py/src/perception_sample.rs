@@ -1,17 +1,26 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-use bytes::Bytes;
-use cairn::perception::PerceptionFrame;
-use cairn::perception::result::PerceptionResult;
-use numpy::ndarray::ArrayView3;
-use numpy::{PyArray3, PyArrayMethods, get_array_module};
-use pyo3::exceptions::PyValueError;
-use pyo3::types::PyCapsule;
-use pyo3::{Py, PyResult, Python, pyclass, pymethods};
+use numpy::PyArray3;
+use pyo3::{Py, Python, pyclass, pymethods};
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
 use crate::perception_result::PyPerceptionResult;
+
+#[cfg(feature = "perception-results")]
+use {
+    crate::perception::{PerceptionError, perception_error},
+    bytes::Bytes,
+    cairn::perception::{PerceptionFrame, PerceptionSession, result::PerceptionResult},
+    numpy::{PyArrayMethods, get_array_module, ndarray::ArrayView3},
+    pyo3::{
+        Bound, PyAny, PyRefMut, PyResult,
+        exceptions::{PyRuntimeError, PyValueError},
+        types::{PyCapsule, PyWeakrefMethods, PyWeakrefReference},
+    },
+    pyo3_async_runtimes::tokio as tokio_runtime,
+    std::time::Duration,
+};
 
 fn frame_to_numpy(py: Python<'_>, frame: PerceptionFrame) -> PyResult<(Py<PyArray3<u8>>, String)> {
     let pixel_format = frame.pixel_format().to_owned();
@@ -41,6 +50,7 @@ pub(crate) struct PyPerceptionSample {
     pixel_format: Option<String>,
 }
 
+#[cfg(feature = "perception-results")]
 impl PyPerceptionSample {
     pub(crate) fn new(
         py: Python<'_>,
@@ -58,6 +68,10 @@ impl PyPerceptionSample {
             frame,
             pixel_format,
         })
+    }
+
+    pub(crate) fn release_frame_view(&mut self) {
+        self.frame = None;
     }
 }
 
@@ -77,5 +91,97 @@ impl PyPerceptionSample {
     #[getter]
     fn pixel_format(&self) -> Option<&str> {
         self.pixel_format.as_deref()
+    }
+}
+
+#[cfg(feature = "perception-results")]
+struct PendingRequest {
+    session: PerceptionSession,
+    include_frame: bool,
+    timeout: Duration,
+}
+
+#[cfg(feature = "perception-results")]
+#[gen_stub_pyclass]
+#[pyclass(module = "cairn.perception", name = "ResultRequest")]
+pub(crate) struct PyResultRequest {
+    pending: Option<PendingRequest>,
+    // A canceled acquisition must not leave its undelivered sample owned by this context.
+    sample: Option<Py<PyWeakrefReference>>,
+}
+
+#[cfg(feature = "perception-results")]
+impl PyResultRequest {
+    pub(crate) fn new(session: PerceptionSession, include_frame: bool, timeout: Duration) -> Self {
+        Self {
+            pending: Some(PendingRequest {
+                session,
+                include_frame,
+                timeout,
+            }),
+            sample: None,
+        }
+    }
+}
+
+#[cfg(feature = "perception-results")]
+#[gen_stub_pymethods]
+#[pymethods]
+impl PyResultRequest {
+    #[gen_stub(override_return_type(type_repr = "collections.abc.Awaitable[PerceptionSample]", imports = ("collections.abc",)))]
+    fn __aenter__<'py>(
+        mut slf: PyRefMut<'_, Self>,
+        py: Python<'py>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let pending = slf
+            .pending
+            .take()
+            .ok_or_else(|| PyRuntimeError::new_err("result request is single-use"))?;
+        let request: Py<Self> = slf.into();
+        tokio_runtime::future_into_py(py, async move {
+            let response = pending
+                .session
+                .get_result(pending.include_frame, pending.timeout)
+                .await
+                .map_err(perception_error)?;
+            let frame = response
+                .frame
+                .ok_or_else(|| PerceptionError::new_err("perception response omitted the frame"))?;
+            Python::attach(|py| {
+                let sample = Py::new(
+                    py,
+                    PyPerceptionSample::new(py, response.results, Some(frame))?,
+                )?;
+                let weak = PyWeakrefReference::new(sample.bind(py).as_any())?.unbind();
+                request.try_borrow_mut(py)?.sample = Some(weak);
+                Ok(sample)
+            })
+        })
+    }
+
+    #[gen_stub(override_return_type(type_repr = "collections.abc.Awaitable[bool]", imports = ("collections.abc",)))]
+    fn __aexit__<'py>(
+        &mut self,
+        py: Python<'py>,
+        _exception_type: Py<PyAny>,
+        _exception: Py<PyAny>,
+        _traceback: Py<PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        if let Some(weak) = self.sample.take()
+            && let Some(sample) = weak.bind(py).upgrade_as::<PyPerceptionSample>()?
+        {
+            sample.try_borrow_mut()?.release_frame_view();
+        }
+        tokio_runtime::future_into_py(py, async { Ok(false) })
+    }
+}
+
+#[cfg(feature = "perception-results")]
+pub(crate) fn timeout_duration(seconds: f64) -> PyResult<Duration> {
+    match Duration::try_from_secs_f64(seconds) {
+        Ok(duration) if !duration.is_zero() => Ok(duration),
+        _ => Err(PyValueError::new_err(
+            "timeout must be finite, positive, and representable as a nonzero duration",
+        )),
     }
 }

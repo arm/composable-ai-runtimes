@@ -66,6 +66,17 @@ pub fn stub_info() -> StubResult<StubInfo> {
         Default::default(),
     )?;
 
+    // gen_stub_pymethods collects methods even when their cfg disables them.
+    #[cfg(not(feature = "perception-results"))]
+    info.modules
+        .get_mut("cairn.perception")
+        .expect("perception module")
+        .class
+        .get_mut(&TypeId::of::<perception::PyPerceptionSession>())
+        .expect("PerceptionSession metadata")
+        .methods
+        .shift_remove("get_result");
+
     // PyO3's simple enums are classes with variant attributes, not enum.Enum subclasses.
     let module = info.modules.get_mut("cairn.media").expect("media module");
     let type_id = TypeId::of::<device::PyDeviceType>();

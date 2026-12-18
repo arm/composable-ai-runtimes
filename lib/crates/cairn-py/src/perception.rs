@@ -14,6 +14,8 @@ use cairn::perception::{
     ValidationIssue as RustValidationIssue, ValidationResult as RustValidationResult,
     ValidationSeverity,
 };
+#[cfg(feature = "perception-results")]
+use pyo3::exceptions::PyValueError;
 use pyo3::exceptions::{PyException, PyTypeError};
 use pyo3::types::{PyAnyMethods, PyDict, PyList, PyModule, PyModuleMethods, PyTuple};
 use pyo3::{Bound, Py, PyAny, PyErr, PyResult, Python, pyclass, pymethods};
@@ -22,6 +24,8 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pyclass_enum, gen_stub_py
 use tokio::sync::Mutex;
 
 use crate::camera_types::PyStreamConfiguration;
+#[cfg(feature = "perception-results")]
+use crate::perception_sample::{PyResultRequest, timeout_duration};
 
 macro_rules! create_perception_exception {
     ($name:ident, $base:ty, $doc:literal) => {
@@ -443,6 +447,22 @@ pub struct PyPerceptionSession(RustPerceptionSession);
 #[gen_stub_pymethods]
 #[pymethods]
 impl PyPerceptionSession {
+    /// Request a frame through an async context manager.
+    /// Requires the OPK v1 bindings with ``perception-results`` enabled
+    /// and a service that supports shared-memory frame access.
+    /// Frames are included by default.
+    /// Passing ``include_frame=False`` raises ``ValueError``.
+    #[cfg(feature = "perception-results")]
+    #[gen_stub(override_return_type(type_repr = "ResultRequest"))]
+    #[pyo3(signature = (*, include_frame=true, timeout=2.0))]
+    fn get_result(&self, include_frame: bool, timeout: f64) -> PyResult<PyResultRequest> {
+        if !include_frame {
+            return Err(PyValueError::new_err("include_frame must be true"));
+        }
+        let timeout = timeout_duration(timeout)?;
+        Ok(PyResultRequest::new(self.0.clone(), include_frame, timeout))
+    }
+
     /// Remote session identifier.
     #[getter]
     fn id(&self) -> &str {
@@ -743,7 +763,7 @@ fn resolved_stage_role_name(role: ResolvedStageRole) -> String {
     }
 }
 
-fn perception_error(error: RustPerceptionError) -> pyo3::PyErr {
+pub(crate) fn perception_error(error: RustPerceptionError) -> pyo3::PyErr {
     PerceptionError::new_err(error.to_string())
 }
 
@@ -787,6 +807,8 @@ pub(crate) fn register(parent: &Bound<'_, PyModule>) -> PyResult<()> {
     crate::perception_result::register(&module)?;
     #[cfg(feature = "perception-results")]
     module.add_class::<crate::perception_sample::PyPerceptionSample>()?;
+    #[cfg(feature = "perception-results")]
+    module.add_class::<PyResultRequest>()?;
     parent.add_submodule(&module)?;
     parent
         .py()
