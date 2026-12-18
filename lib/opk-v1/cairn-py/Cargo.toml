@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "arm-cairn-py"
+version.workspace = true
+description = "PyO3 bindings for the Cairn library"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "_bindings"
+path = "../../crates/cairn-py/src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["opk-sdk-v1"]
+extension-module = ["pyo3/extension-module"]
+opk-sdk-v1 = ["cairn/opk-sdk-v1"]
+perception-results = ["cairn/perception-results"]
+
+[dependencies]
+bytes = "=1.11.1"
+cairn = { workspace = true }
+chrono = { version = "=0.4.45" }
+numpy = "=0.29.0"
+pyo3 = { version = "=0.29.2", features = ["abi3-py313", "chrono"] }
+pyo3-async-runtimes = { version = "=0.29.0", features = ["tokio-runtime"] }
+pyo3-stub-gen = { version = "=0.23.0" }
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
+
+[[bin]]
+name = "stub_gen"
+path = "../../crates/cairn-py/src/bin/stub_gen.rs"

@@ -91,7 +91,9 @@ name = "arm-cairn-py"
 version = "0.0.2"
 dependencies = [
  "arm-cairn",
+ "bytes",
  "chrono",
+ "numpy",
  "pyo3",
  "pyo3-async-runtimes",
  "pyo3-stub-gen",
