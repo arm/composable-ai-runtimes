@@ -81,13 +81,21 @@ impl PerceptionFrame {
             .height()
     }
     pub fn pixel_format(&self) -> &str {
-        flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
+        let format = flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
             .expect("PerceptionFrame must contain a valid FlatBuffer")
             .frame()
             .expect("PerceptionFrame response must contain a frame")
-            .format()
-            .variant_name()
-            .expect("PerceptionFrame must contain a recognized pixel format")
+            .format();
+        match format {
+            PixelFormat::RGB8 => "RGB",
+            PixelFormat::BGR8 => "BGR",
+            PixelFormat::RGBA8 => "RGBA",
+            PixelFormat::BGRA8 => "BGRA",
+            PixelFormat::Gray8 => "GRAY",
+            _ => format
+                .variant_name()
+                .expect("PerceptionFrame must contain a recognized pixel format"),
+        }
     }
     pub fn bytes(&self) -> &[u8] {
         flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())

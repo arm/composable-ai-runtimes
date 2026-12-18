@@ -74,7 +74,7 @@ async fn receives_frame_pixel_format() {
         .expect("frame request failed");
     let frame = response.frame.expect("response must contain a frame");
 
-    assert_eq!(frame.pixel_format(), "BGR8");
+    assert_eq!(frame.pixel_format(), "BGR");
 
     iceoryx_server.finish().await;
     grpc_server.stop().await;
