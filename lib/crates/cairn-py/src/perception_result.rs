@@ -207,6 +207,19 @@ impl PyPerceptionResult {
             Ok(result) => result,
             Err(error) => return Err(result_error(py, error)?),
         };
+        Self::from_result(py, result)
+    }
+
+    /// Payload entries in their original packet order.
+    #[getter]
+    #[gen_stub(override_return_type(type_repr = "tuple[PerceptionPayload, ...]"))]
+    fn entries(&self, py: Python<'_>) -> Py<PyTuple> {
+        self.entries.clone_ref(py)
+    }
+}
+
+impl PyPerceptionResult {
+    pub(crate) fn from_result(py: Python<'_>, result: model::PerceptionResult) -> PyResult<Self> {
         let entries = result
             .into_entries()
             .into_iter()
@@ -216,13 +229,6 @@ impl PyPerceptionResult {
         Ok(Self {
             entries: entries.unbind(),
         })
-    }
-
-    /// Payload entries in their original packet order.
-    #[getter]
-    #[gen_stub(override_return_type(type_repr = "tuple[PerceptionPayload, ...]"))]
-    fn entries(&self, py: Python<'_>) -> Py<PyTuple> {
-        self.entries.clone_ref(py)
     }
 }
 

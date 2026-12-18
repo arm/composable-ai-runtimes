@@ -785,6 +785,8 @@ pub(crate) fn register(parent: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyPerceptionWorkflow>()?;
     module.add_class::<PyPerception>()?;
     crate::perception_result::register(&module)?;
+    #[cfg(feature = "perception-results")]
+    module.add_class::<crate::perception_sample::PyPerceptionSample>()?;
     parent.add_submodule(&module)?;
     parent
         .py()
