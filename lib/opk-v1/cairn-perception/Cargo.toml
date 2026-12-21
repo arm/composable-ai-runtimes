@@ -20,7 +20,8 @@ required-features = ["perception-results"]
 [features]
 default = ["opk-sdk-v1", "perception-results"]
 perception-results = ["dep:iceoryx2"]
-opk-sdk-v1 = ["dep:open_perception_kit_v1"]
+opk-sdk-v1 = ["dep:open_perception_kit_v1", "opk-sdk-v1-2"]
+opk-sdk-v1-2 = []
 
 [dependencies]
 iceoryx2 = { workspace = true, optional = true }

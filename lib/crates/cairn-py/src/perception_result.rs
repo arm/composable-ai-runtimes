@@ -8,14 +8,19 @@ use pyo3::{Bound, Py, PyAny, PyErr, PyResult, Python, pyclass, pymethods};
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 use pyo3_stub_gen::runtime::PyModuleTypeAliasExt;
 
-#[cfg(feature = "opk-sdk-v1")]
-use crate::perception_result_models::PyPersonPresences;
+#[cfg(feature = "opk-sdk-v1-2")]
+use crate::perception_result_models::{PyAudioWindows, PyPitchEstimates};
 use crate::perception_result_models::{
     PyBoxDetections, PyClassifications, PyFrameContext, PyInstanceSegmentationMasks,
-    PyObjectEmbeddings, PyObjectTracks, PyPerformanceOverlay, PyPoseEstimations,
-    PySegmentationMasks, PySemanticSegmentationMasks, PyTrackTraces, PyTurnDetections,
-    PyVoiceActivityDetections,
+    PyObjectEmbeddings, PyObjectTracks, PySegmentationMasks, PySemanticSegmentationMasks,
+    PyTrackTraces, PyTurnDetections, PyVoiceActivityDetections,
 };
+#[cfg(feature = "opk-sdk-v1")]
+use crate::perception_result_models::{
+    PyCameraContacts, PyGazeMeasurements, PyPerformanceMeasurements, PyPersonPresences,
+};
+#[cfg(not(feature = "opk-sdk-v1"))]
+use crate::perception_result_models::{PyPerformanceOverlay, PyPoseEstimations};
 
 macro_rules! error_member {
     ($name:literal, $type:ty, $doc:literal) => {
@@ -234,8 +239,16 @@ impl PyPerceptionResult {
 
 fn bind_entry(py: Python<'_>, entry: model::PerceptionPayload) -> PyResult<Py<PyAny>> {
     match entry {
+        #[cfg(feature = "opk-sdk-v1-2")]
+        model::PerceptionPayload::AudioWindows(value) => {
+            Ok(Py::new(py, PyAudioWindows::from(value))?.into_any())
+        }
         model::PerceptionPayload::BoxDetections(value) => {
             Ok(Py::new(py, PyBoxDetections::from(value))?.into_any())
+        }
+        #[cfg(feature = "opk-sdk-v1")]
+        model::PerceptionPayload::CameraContacts(value) => {
+            Ok(Py::new(py, PyCameraContacts::from(value))?.into_any())
         }
         model::PerceptionPayload::Classifications(value) => {
             Ok(Py::new(py, PyClassifications::from(value))?.into_any())
@@ -243,15 +256,29 @@ fn bind_entry(py: Python<'_>, entry: model::PerceptionPayload) -> PyResult<Py<Py
         model::PerceptionPayload::FrameContext(value) => {
             Ok(Py::new(py, PyFrameContext::from(value))?.into_any())
         }
+        #[cfg(feature = "opk-sdk-v1")]
+        model::PerceptionPayload::GazeMeasurements(value) => {
+            Ok(Py::new(py, PyGazeMeasurements::from(value))?.into_any())
+        }
         model::PerceptionPayload::ObjectEmbeddings(value) => {
             Ok(Py::new(py, PyObjectEmbeddings::from(value))?.into_any())
         }
         model::PerceptionPayload::ObjectTracks(value) => {
             Ok(Py::new(py, PyObjectTracks::from(value))?.into_any())
         }
+        #[cfg(feature = "opk-sdk-v1")]
+        model::PerceptionPayload::PerformanceMeasurements(value) => {
+            Ok(Py::new(py, PyPerformanceMeasurements::from(value))?.into_any())
+        }
+        #[cfg(not(feature = "opk-sdk-v1"))]
         model::PerceptionPayload::PerformanceOverlay(value) => {
             Ok(Py::new(py, PyPerformanceOverlay::from(value))?.into_any())
         }
+        #[cfg(feature = "opk-sdk-v1-2")]
+        model::PerceptionPayload::PitchEstimates(value) => {
+            Ok(Py::new(py, PyPitchEstimates::from(value))?.into_any())
+        }
+        #[cfg(not(feature = "opk-sdk-v1"))]
         model::PerceptionPayload::PoseEstimations(value) => {
             Ok(Py::new(py, PyPoseEstimations::from(value))?.into_any())
         }
@@ -385,12 +412,50 @@ pyo3_stub_gen::type_alias!(
     "A decoded or preserved Perception result entry."
 );
 
-#[cfg(feature = "opk-sdk-v1")]
+#[cfg(all(feature = "opk-sdk-v1", not(feature = "opk-sdk-v1-2")))]
 pyo3_stub_gen::type_alias!(
     "cairn.perception",
     PerceptionPayload = PyBoxDetections
+        | PyCameraContacts
         | PyClassifications
+        | PyFrameContext
+        | PyGazeMeasurements
+        | PyInstanceSegmentationMasks
+        | PyObjectEmbeddings
+        | PyObjectTracks
+        | PyPerformanceMeasurements
         | PyPersonPresences
+        | PySegmentationMasks
+        | PySemanticSegmentationMasks
+        | PyTrackTraces
+        | PyTurnDetections
+        | PyVoiceActivityDetections
+        | PyExternalPayload
+        | PyUnknownPayload
+        | PyMalformedKnownPayload,
+    "A decoded or preserved Perception result entry."
+);
+
+#[cfg(feature = "opk-sdk-v1-2")]
+pyo3_stub_gen::type_alias!(
+    "cairn.perception",
+    PerceptionPayload = PyAudioWindows
+        | PyBoxDetections
+        | PyCameraContacts
+        | PyClassifications
+        | PyFrameContext
+        | PyGazeMeasurements
+        | PyInstanceSegmentationMasks
+        | PyObjectEmbeddings
+        | PyObjectTracks
+        | PyPerformanceMeasurements
+        | PyPersonPresences
+        | PyPitchEstimates
+        | PySegmentationMasks
+        | PySemanticSegmentationMasks
+        | PyTrackTraces
+        | PyTurnDetections
+        | PyVoiceActivityDetections
         | PyExternalPayload
         | PyUnknownPayload
         | PyMalformedKnownPayload,

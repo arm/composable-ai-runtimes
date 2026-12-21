@@ -13,9 +13,11 @@ pub use crate::model_result_types_v0::{
 
 #[cfg(feature = "opk-sdk-v1")]
 pub use crate::model_result_types_v1::{
-    BoundingBox, BoxDetection, Classification, ClassificationCandidate, ClassificationKind,
-    Classifications, CoordinateUnits, ImageSpace, LayerInfo, PersonPresence, PersonPresenceResult,
-    PersonPresences,
+    AudioFrameContext, BitmapData, BoundingBox, BoxDetection, Classification,
+    ClassificationCandidate, ClassificationKind, Classifications, CoordinateUnits, ImageSpace,
+    InstanceSegmentationMask, LayerInfo, ObjectEmbedding, ObjectTrack, ObjectTracks,
+    PersonPresence, PersonPresenceResult, PersonPresences, Point2d, SegmentationMask,
+    SemanticSegmentationMask, TrackTrace, TurnDetection, VideoFrameContext, VoiceActivityDetection,
 };
 
 /// Metadata shared by result objects.
@@ -56,6 +58,7 @@ impl From<opk::ProducerInfoT> for ProducerInfo {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Two-dimensional point.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -74,6 +77,7 @@ impl From<opk::Point2fT> for Point2d {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Bitmap carried by a segmentation result.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -131,6 +135,7 @@ impl From<opk::BoxDetectionsT> for BoxDetections {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Video geometry associated with an input frame.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -167,6 +172,7 @@ impl From<opk::VideoFrameContextT> for VideoFrameContext {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Audio geometry associated with an input frame.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -204,7 +210,6 @@ pub struct FrameContext {
     pub audio: Option<AudioFrameContext>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::FrameContextT> for FrameContext {
     fn from(value: opk::FrameContextT) -> Self {
         Self {
@@ -217,6 +222,7 @@ impl From<opk::FrameContextT> for FrameContext {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Embedding vector associated with one object.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -245,7 +251,6 @@ pub struct ObjectEmbeddings {
     pub embeddings: Option<Vec<ObjectEmbedding>>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::ObjectEmbeddingsT> for ObjectEmbeddings {
     fn from(value: opk::ObjectEmbeddingsT) -> Self {
         Self {
@@ -259,6 +264,7 @@ impl From<opk::ObjectEmbeddingsT> for ObjectEmbeddings {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One tracked object.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -291,6 +297,7 @@ impl From<opk::ObjectTrackT> for ObjectTrack {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One object-tracks payload.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -315,6 +322,7 @@ impl From<opk::ObjectTracksT> for ObjectTracks {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One performance-overlay payload.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -335,6 +343,7 @@ impl From<opk::PerformanceOverlayT> for PerformanceOverlay {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One estimated object pose.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -357,6 +366,7 @@ impl From<opk::PoseEstimationT> for PoseEstimation {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One pose-estimations payload.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -381,6 +391,7 @@ impl From<opk::PoseEstimationsT> for PoseEstimations {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One object segmentation mask.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -409,7 +420,6 @@ pub struct SegmentationMasks {
     pub masks: Option<Vec<SegmentationMask>>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::SegmentationMasksT> for SegmentationMasks {
     fn from(value: opk::SegmentationMasksT) -> Self {
         Self {
@@ -423,6 +433,7 @@ impl From<opk::SegmentationMasksT> for SegmentationMasks {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One tracked object's path.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -455,7 +466,6 @@ pub struct TrackTraces {
     pub traces: Option<Vec<TrackTrace>>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::TrackTracesT> for TrackTraces {
     fn from(value: opk::TrackTracesT) -> Self {
         Self {
@@ -469,6 +479,7 @@ impl From<opk::TrackTracesT> for TrackTraces {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One semantic segmentation mask.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -487,6 +498,7 @@ impl From<opk::SemanticSegmentationMaskT> for SemanticSegmentationMask {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One instance segmentation mask.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -511,6 +523,7 @@ impl From<opk::InstanceSegmentationMaskT> for InstanceSegmentationMask {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One speech inference window.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -541,6 +554,7 @@ impl From<opk::VoiceActivityDetectionT> for VoiceActivityDetection {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One model turn assessment, not a conversation-controller decision.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -581,7 +595,6 @@ pub struct SemanticSegmentationMasks {
     pub masks: Option<Vec<SemanticSegmentationMask>>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::SemanticSegmentationMasksT> for SemanticSegmentationMasks {
     fn from(value: opk::SemanticSegmentationMasksT) -> Self {
         Self {
@@ -605,7 +618,6 @@ pub struct InstanceSegmentationMasks {
     pub masks: Option<Vec<InstanceSegmentationMask>>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::InstanceSegmentationMasksT> for InstanceSegmentationMasks {
     fn from(value: opk::InstanceSegmentationMasksT) -> Self {
         Self {
@@ -629,7 +641,6 @@ pub struct VoiceActivityDetections {
     pub detections: Option<Vec<VoiceActivityDetection>>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::VoiceActivityDetectionsT> for VoiceActivityDetections {
     fn from(value: opk::VoiceActivityDetectionsT) -> Self {
         Self {
@@ -653,7 +664,6 @@ pub struct TurnDetections {
     pub detections: Option<Vec<TurnDetection>>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<opk::TurnDetectionsT> for TurnDetections {
     fn from(value: opk::TurnDetectionsT) -> Self {
         Self {

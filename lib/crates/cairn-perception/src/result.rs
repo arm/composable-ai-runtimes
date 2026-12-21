@@ -12,14 +12,25 @@ pub use crate::model_result::{
     AudioFrameContext, BitmapData, BoundingBox, BoxDetection, BoxDetections, Classification,
     ClassificationCandidate, Classifications, FrameContext, InstanceSegmentationMask,
     InstanceSegmentationMasks, LayerInfo, ObjectEmbedding, ObjectEmbeddings, ObjectMetadata,
-    ObjectTrack, ObjectTracks, PerformanceOverlay, PersonPresence, Point2d, PoseEstimation,
-    PoseEstimations, ProducerInfo, SegmentationMask, SegmentationMasks, SemanticSegmentationMask,
-    SemanticSegmentationMasks, TrackTrace, TrackTraces, TurnDetection, TurnDetections,
-    VideoFrameContext, VoiceActivityDetection, VoiceActivityDetections,
+    ObjectTrack, ObjectTracks, PersonPresence, Point2d, ProducerInfo, SegmentationMask,
+    SegmentationMasks, SemanticSegmentationMask, SemanticSegmentationMasks, TrackTrace,
+    TrackTraces, TurnDetection, TurnDetections, VideoFrameContext, VoiceActivityDetection,
+    VoiceActivityDetections,
 };
 #[cfg(feature = "opk-sdk-v1")]
 pub use crate::model_result::{
     ClassificationKind, CoordinateUnits, ImageSpace, PersonPresenceResult, PersonPresences,
+};
+#[cfg(not(feature = "opk-sdk-v1"))]
+pub use crate::model_result::{PerformanceOverlay, PoseEstimation, PoseEstimations};
+#[cfg(feature = "opk-sdk-v1-2")]
+pub use crate::model_result_types_v1::{AudioWindow, AudioWindows, PitchEstimate, PitchEstimates};
+#[cfg(feature = "opk-sdk-v1")]
+pub use crate::model_result_types_v1::{
+    BitmapEncoding, CameraContact, CameraContactResult, CameraContacts, EmbeddingMetric,
+    EmbeddingSpace, FrameRate, GazeAngles, GazeMeasurement, GazeMeasurements, OpacityMeaning,
+    PerformanceMeasurements, ScopeTiming, TrackAssociation, TrackAssociationKind, TrackIdentity,
+    TrackObservationState, TrackingSample, TrackingTimeSource,
 };
 
 /// A decoded result from a Perception session's results topic.
@@ -88,7 +99,6 @@ impl PerceptionResult {
         // Keep one iterator per known payload type so restoring envelope order advances
         // each type once instead of repeating OPK's linear lookup for every entry.
         let mut payloads = KnownPayloadIterators::new(&envelope);
-        #[cfg(not(feature = "opk-sdk-v1"))]
         let entries = envelope
             .entries()
             .map(|entry| match entry {
@@ -118,42 +128,6 @@ impl PerceptionResult {
                 })),
             })
             .collect::<Result<Vec<_>, _>>()?;
-
-        #[cfg(feature = "opk-sdk-v1")]
-        let entries = envelope
-            .entries()
-            .filter_map(|entry| match entry {
-                EntryRef::Known { type_name } => {
-                    next_typed_payload_v1(type_name, &mut payloads, &context)
-                }
-                EntryRef::External { key, bytes } => {
-                    Some(Ok(PerceptionPayload::External(ExternalPayload {
-                        id: key.value(),
-                        bytes: bytes.to_vec(),
-                    })))
-                }
-                EntryRef::Unknown { id, bytes } => {
-                    Some(Ok(PerceptionPayload::Unknown(UnknownPayload {
-                        id,
-                        bytes: bytes.to_vec(),
-                    })))
-                }
-                EntryRef::MalformedKnown {
-                    id,
-                    expected_type,
-                    bytes,
-                    error,
-                } => Some(Ok(PerceptionPayload::MalformedKnown(
-                    MalformedKnownPayload {
-                        id,
-                        expected_type: expected_type.to_owned(),
-                        bytes: bytes.to_vec(),
-                        detail: error.to_string(),
-                    },
-                ))),
-            })
-            .collect::<Result<Vec<_>, PerceptionResultError>>()?;
-
         Ok(Self { entries })
     }
 }
@@ -171,8 +145,10 @@ pub enum PerceptionPayload {
     ObjectEmbeddings(ObjectEmbeddings),
     /// Object tracker output.
     ObjectTracks(ObjectTracks),
+    #[cfg(not(feature = "opk-sdk-v1"))]
     /// Human-readable performance lines.
     PerformanceOverlay(PerformanceOverlay),
+    #[cfg(not(feature = "opk-sdk-v1"))]
     /// Pose estimation output.
     PoseEstimations(PoseEstimations),
     /// Segmentation output.
@@ -196,6 +172,21 @@ pub enum PerceptionPayload {
     /// Person-presence observations with per-subject decisions and optional raw model scores.
     #[cfg(feature = "opk-sdk-v1")]
     PersonPresences(PersonPresences),
+    /// Camera contact decisions.
+    #[cfg(feature = "opk-sdk-v1")]
+    CameraContacts(CameraContacts),
+    /// Gaze direction measurements.
+    #[cfg(feature = "opk-sdk-v1")]
+    GazeMeasurements(GazeMeasurements),
+    /// Frame rates and scope timings.
+    #[cfg(feature = "opk-sdk-v1")]
+    PerformanceMeasurements(PerformanceMeasurements),
+    /// Audio sample windows.
+    #[cfg(feature = "opk-sdk-v1-2")]
+    AudioWindows(AudioWindows),
+    /// Audio pitch estimates.
+    #[cfg(feature = "opk-sdk-v1-2")]
+    PitchEstimates(PitchEstimates),
 }
 
 /// Application-defined opaque payload using OPK's reserved external-ID range.
@@ -393,28 +384,6 @@ impl std::error::Error for PerceptionResultError {}
 
 const SUPPORTED_PAYLOAD_SCHEMA_MAJOR: u16 = 1;
 
-#[cfg(feature = "opk-sdk-v1")]
-struct KnownPayloadIterators<'a> {
-    box_detections: open_perception_kit::PayloadIter<'a, opk::BoxDetectionsT>,
-    classifications: open_perception_kit::PayloadIter<'a, opk::ClassificationsT>,
-    person_presences: open_perception_kit::PayloadIter<'a, opk::PersonPresencesT>,
-}
-
-#[cfg(feature = "opk-sdk-v1")]
-impl<'a> KnownPayloadIterators<'a> {
-    fn new(envelope: &'a open_perception_kit::Envelope) -> Self {
-        Self {
-            box_detections: envelope
-                .for_each(open_perception_kit::payload::<opk::BoxDetectionsT>()),
-            classifications: envelope
-                .for_each(open_perception_kit::payload::<opk::ClassificationsT>()),
-            person_presences: envelope
-                .for_each(open_perception_kit::payload::<opk::PersonPresencesT>()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
 struct KnownPayloadIterators<'a> {
     turn_detections: open_perception_kit::PayloadIter<'a, opk::TurnDetectionsT>,
     voice_activity_detections: open_perception_kit::PayloadIter<'a, opk::VoiceActivityDetectionsT>,
@@ -427,13 +396,26 @@ struct KnownPayloadIterators<'a> {
     frame_contexts: open_perception_kit::PayloadIter<'a, opk::FrameContextT>,
     object_embeddings: open_perception_kit::PayloadIter<'a, opk::ObjectEmbeddingsT>,
     object_tracks: open_perception_kit::PayloadIter<'a, opk::ObjectTracksT>,
+    #[cfg(not(feature = "opk-sdk-v1"))]
     performance_overlays: open_perception_kit::PayloadIter<'a, opk::PerformanceOverlayT>,
+    #[cfg(not(feature = "opk-sdk-v1"))]
     pose_estimations: open_perception_kit::PayloadIter<'a, opk::PoseEstimationsT>,
     segmentation_masks: open_perception_kit::PayloadIter<'a, opk::SegmentationMasksT>,
     track_traces: open_perception_kit::PayloadIter<'a, opk::TrackTracesT>,
+    #[cfg(feature = "opk-sdk-v1")]
+    person_presences: open_perception_kit::PayloadIter<'a, opk::PersonPresencesT>,
+    #[cfg(feature = "opk-sdk-v1")]
+    camera_contacts: open_perception_kit::PayloadIter<'a, opk::CameraContactsT>,
+    #[cfg(feature = "opk-sdk-v1")]
+    gaze_measurements: open_perception_kit::PayloadIter<'a, opk::GazeMeasurementsT>,
+    #[cfg(feature = "opk-sdk-v1")]
+    performance_measurements: open_perception_kit::PayloadIter<'a, opk::PerformanceMeasurementsT>,
+    #[cfg(feature = "opk-sdk-v1-2")]
+    audio_windows: open_perception_kit::PayloadIter<'a, opk::AudioWindowsT>,
+    #[cfg(feature = "opk-sdk-v1-2")]
+    pitch_estimates: open_perception_kit::PayloadIter<'a, opk::PitchEstimatesT>,
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 impl<'a> KnownPayloadIterators<'a> {
     fn new(envelope: &'a open_perception_kit::Envelope) -> Self {
         Self {
@@ -455,18 +437,36 @@ impl<'a> KnownPayloadIterators<'a> {
             object_embeddings: envelope
                 .for_each(open_perception_kit::payload::<opk::ObjectEmbeddingsT>()),
             object_tracks: envelope.for_each(open_perception_kit::payload::<opk::ObjectTracksT>()),
+            #[cfg(not(feature = "opk-sdk-v1"))]
             performance_overlays: envelope
                 .for_each(open_perception_kit::payload::<opk::PerformanceOverlayT>()),
+            #[cfg(not(feature = "opk-sdk-v1"))]
             pose_estimations: envelope
                 .for_each(open_perception_kit::payload::<opk::PoseEstimationsT>()),
             segmentation_masks: envelope
                 .for_each(open_perception_kit::payload::<opk::SegmentationMasksT>()),
             track_traces: envelope.for_each(open_perception_kit::payload::<opk::TrackTracesT>()),
+            #[cfg(feature = "opk-sdk-v1")]
+            person_presences: envelope
+                .for_each(open_perception_kit::payload::<opk::PersonPresencesT>()),
+            #[cfg(feature = "opk-sdk-v1")]
+            camera_contacts: envelope
+                .for_each(open_perception_kit::payload::<opk::CameraContactsT>()),
+            #[cfg(feature = "opk-sdk-v1")]
+            gaze_measurements: envelope
+                .for_each(open_perception_kit::payload::<opk::GazeMeasurementsT>()),
+            #[cfg(feature = "opk-sdk-v1")]
+            performance_measurements: envelope
+                .for_each(open_perception_kit::payload::<opk::PerformanceMeasurementsT>()),
+            #[cfg(feature = "opk-sdk-v1-2")]
+            audio_windows: envelope.for_each(open_perception_kit::payload::<opk::AudioWindowsT>()),
+            #[cfg(feature = "opk-sdk-v1-2")]
+            pitch_estimates: envelope
+                .for_each(open_perception_kit::payload::<opk::PitchEstimatesT>()),
         }
     }
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
 fn next_typed_payload(
     type_name: &str,
     payloads: &mut KnownPayloadIterators<'_>,
@@ -503,12 +503,14 @@ fn next_typed_payload(
             })?
             .into(),
         ),
+        #[cfg(not(feature = "opk-sdk-v1"))]
         opk::PerformanceOverlayT::NAME => PerceptionPayload::PerformanceOverlay(
             next_validated_payload(&mut payloads.performance_overlays, context, |payload| {
                 (payload.schema_major, payload.schema_minor)
             })?
             .into(),
         ),
+        #[cfg(not(feature = "opk-sdk-v1"))]
         opk::PoseEstimationsT::NAME => PerceptionPayload::PoseEstimations(
             next_validated_payload(&mut payloads.pose_estimations, context, |payload| {
                 (payload.schema_major, payload.schema_minor)
@@ -557,36 +559,49 @@ fn next_typed_payload(
             })?
             .into(),
         ),
-        _ => unreachable!("OPK reported an unknown entry as known: {type_name}"),
-    })
-}
-
-#[cfg(feature = "opk-sdk-v1")]
-fn next_typed_payload_v1(
-    type_name: &str,
-    payloads: &mut KnownPayloadIterators<'_>,
-    context: &DecodedEnvelopeContext,
-) -> Option<Result<PerceptionPayload, PerceptionResultError>> {
-    Some(match type_name {
-        opk::BoxDetectionsT::NAME => {
-            next_validated_payload(&mut payloads.box_detections, context, |payload| {
-                (payload.schema_major, payload.schema_minor)
-            })
-            .map(|payload| PerceptionPayload::BoxDetections(payload.into()))
-        }
-        opk::ClassificationsT::NAME => {
-            next_validated_payload(&mut payloads.classifications, context, |payload| {
-                (payload.schema_major, payload.schema_minor)
-            })
-            .map(|payload| PerceptionPayload::Classifications(payload.into()))
-        }
-        opk::PersonPresencesT::NAME => {
+        #[cfg(feature = "opk-sdk-v1")]
+        opk::PersonPresencesT::NAME => PerceptionPayload::PersonPresences(
             next_validated_payload(&mut payloads.person_presences, context, |payload| {
                 (payload.schema_major, payload.schema_minor)
-            })
-            .map(|payload| PerceptionPayload::PersonPresences(payload.into()))
-        }
-        _ => return None,
+            })?
+            .into(),
+        ),
+        #[cfg(feature = "opk-sdk-v1")]
+        opk::CameraContactsT::NAME => PerceptionPayload::CameraContacts(
+            next_validated_payload(&mut payloads.camera_contacts, context, |payload| {
+                (payload.schema_major, payload.schema_minor)
+            })?
+            .into(),
+        ),
+        #[cfg(feature = "opk-sdk-v1")]
+        opk::GazeMeasurementsT::NAME => PerceptionPayload::GazeMeasurements(
+            next_validated_payload(&mut payloads.gaze_measurements, context, |payload| {
+                (payload.schema_major, payload.schema_minor)
+            })?
+            .into(),
+        ),
+        #[cfg(feature = "opk-sdk-v1")]
+        opk::PerformanceMeasurementsT::NAME => PerceptionPayload::PerformanceMeasurements(
+            next_validated_payload(&mut payloads.performance_measurements, context, |payload| {
+                (payload.schema_major, payload.schema_minor)
+            })?
+            .into(),
+        ),
+        #[cfg(feature = "opk-sdk-v1-2")]
+        opk::AudioWindowsT::NAME => PerceptionPayload::AudioWindows(
+            next_validated_payload(&mut payloads.audio_windows, context, |payload| {
+                (payload.schema_major, payload.schema_minor)
+            })?
+            .into(),
+        ),
+        #[cfg(feature = "opk-sdk-v1-2")]
+        opk::PitchEstimatesT::NAME => PerceptionPayload::PitchEstimates(
+            next_validated_payload(&mut payloads.pitch_estimates, context, |payload| {
+                (payload.schema_major, payload.schema_minor)
+            })?
+            .into(),
+        ),
+        _ => unreachable!("OPK reported an unknown entry as known: {type_name}"),
     })
 }
 

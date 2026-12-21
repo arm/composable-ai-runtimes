@@ -36,4 +36,4 @@ tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread"
 tonic-prost-build = { workspace = true }
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("perception-results"))'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("opk-sdk-v1-2", "perception-results"))'] }

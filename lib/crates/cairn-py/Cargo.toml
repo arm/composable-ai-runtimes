@@ -29,4 +29,4 @@ pyo3-stub-gen = { version = "=0.23.0" }
 tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("perception-results"))'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("opk-sdk-v1-2", "perception-results"))'] }

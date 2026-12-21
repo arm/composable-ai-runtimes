@@ -2,21 +2,38 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use cairn::perception::result as model;
-use pyo3::types::{PyBytes, PyModule, PyModuleMethods};
-use pyo3::{Bound, Py, PyResult, Python, pyclass, pymethods};
-use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
+use pyo3::types::{PyModule, PyModuleMethods};
+use pyo3::{Bound, PyResult, pyclass};
+use pyo3_stub_gen::derive::gen_stub_pyclass;
 
 #[cfg(not(feature = "opk-sdk-v1"))]
-pub(super) use crate::perception_result_model_types_v0::{
-    PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate, PyClassifications,
-    PyLayerInfo, PyPersonPresence,
-};
-
+use crate::perception_result_model_types_v0 as types;
 #[cfg(feature = "opk-sdk-v1")]
-pub(super) use crate::perception_result_model_types_v1::{
-    PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate,
-    PyClassificationKind, PyClassifications, PyCoordinateUnits, PyImageSpace, PyLayerInfo,
-    PyPersonPresence, PyPersonPresenceResult, PyPersonPresences,
+use crate::perception_result_model_types_v1 as types;
+#[cfg(not(feature = "opk-sdk-v1"))]
+use pyo3::types::PyBytes;
+#[cfg(not(feature = "opk-sdk-v1"))]
+use pyo3::{Py, Python, pymethods};
+#[cfg(not(feature = "opk-sdk-v1"))]
+use pyo3_stub_gen::derive::gen_stub_pymethods;
+
+pub(super) use types::PyClassifications;
+#[cfg(feature = "opk-sdk-v1")]
+use types::{
+    PyAudioFrameContext, PyBitmapData, PyInstanceSegmentationMask, PyObjectEmbedding,
+    PyObjectTrack, PyPoint2d, PySegmentationMask, PySemanticSegmentationMask, PyTrackTrace,
+    PyTurnDetection, PyVideoFrameContext, PyVoiceActivityDetection,
+};
+#[cfg(feature = "opk-sdk-v1-2")]
+pub(super) use types::{PyAudioWindows, PyPitchEstimates};
+use types::{
+    PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate, PyLayerInfo,
+    PyPersonPresence,
+};
+#[cfg(feature = "opk-sdk-v1")]
+pub(super) use types::{
+    PyCameraContacts, PyGazeMeasurements, PyObjectTracks, PyPerformanceMeasurements,
+    PyPersonPresences,
 };
 
 /// Metadata shared by result objects.
@@ -83,6 +100,7 @@ impl From<model::ProducerInfo> for PyProducerInfo {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Two-dimensional point.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -100,6 +118,7 @@ pub(super) struct PyPoint2d {
     y: f32,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::Point2d> for PyPoint2d {
     fn from(value: model::Point2d) -> Self {
         let model::Point2d { x, y } = value;
@@ -108,6 +127,7 @@ impl From<model::Point2d> for PyPoint2d {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Bitmap carried by a segmentation result.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -128,6 +148,7 @@ pub(super) struct PyBitmapData {
     pixels: Option<Vec<u8>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::BitmapData> for PyBitmapData {
     fn from(value: model::BitmapData) -> Self {
         let model::BitmapData {
@@ -146,6 +167,7 @@ impl From<model::BitmapData> for PyBitmapData {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 #[gen_stub_pymethods]
 #[pymethods]
 impl PyBitmapData {
@@ -215,6 +237,7 @@ impl From<model::BoxDetections> for PyBoxDetections {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Video geometry associated with an input frame.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -250,6 +273,7 @@ pub(super) struct PyVideoFrameContext {
     letterbox_bottom: u64,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::VideoFrameContext> for PyVideoFrameContext {
     fn from(value: model::VideoFrameContext) -> Self {
         let model::VideoFrameContext {
@@ -282,6 +306,7 @@ impl From<model::VideoFrameContext> for PyVideoFrameContext {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Audio geometry associated with an input frame.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -307,6 +332,7 @@ pub(super) struct PyAudioFrameContext {
     cut_right_sample_count: u64,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::AudioFrameContext> for PyAudioFrameContext {
     fn from(value: model::AudioFrameContext) -> Self {
         let model::AudioFrameContext {
@@ -372,6 +398,7 @@ impl From<model::FrameContext> for PyFrameContext {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// Embedding vector associated with one object.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -389,6 +416,7 @@ pub(super) struct PyObjectEmbedding {
     values: Option<Vec<f32>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::ObjectEmbedding> for PyObjectEmbedding {
     fn from(value: model::ObjectEmbedding) -> Self {
         let model::ObjectEmbedding { object, values } = value;
@@ -439,6 +467,7 @@ impl From<model::ObjectEmbeddings> for PyObjectEmbeddings {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One tracked object.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -470,6 +499,7 @@ pub(super) struct PyObjectTrack {
     predicted_only: bool,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::ObjectTrack> for PyObjectTrack {
     fn from(value: model::ObjectTrack) -> Self {
         let model::ObjectTrack {
@@ -498,6 +528,7 @@ impl From<model::ObjectTrack> for PyObjectTrack {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One object-tracks payload.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -519,6 +550,7 @@ pub(super) struct PyObjectTracks {
     tracks: Option<Vec<PyObjectTrack>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::ObjectTracks> for PyObjectTracks {
     fn from(value: model::ObjectTracks) -> Self {
         let model::ObjectTracks {
@@ -537,6 +569,7 @@ impl From<model::ObjectTracks> for PyObjectTracks {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One performance-overlay payload.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -556,6 +589,7 @@ pub(super) struct PyPerformanceOverlay {
     lines: Option<Vec<String>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::PerformanceOverlay> for PyPerformanceOverlay {
     fn from(value: model::PerformanceOverlay) -> Self {
         let model::PerformanceOverlay {
@@ -572,6 +606,7 @@ impl From<model::PerformanceOverlay> for PyPerformanceOverlay {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One estimated object pose.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -593,6 +628,7 @@ pub(super) struct PyPoseEstimation {
     pitch: f32,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::PoseEstimation> for PyPoseEstimation {
     fn from(value: model::PoseEstimation) -> Self {
         let model::PoseEstimation {
@@ -611,6 +647,7 @@ impl From<model::PoseEstimation> for PyPoseEstimation {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One pose-estimations payload.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -632,6 +669,7 @@ pub(super) struct PyPoseEstimations {
     poses: Option<Vec<PyPoseEstimation>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::PoseEstimations> for PyPoseEstimations {
     fn from(value: model::PoseEstimations) -> Self {
         let model::PoseEstimations {
@@ -650,6 +688,7 @@ impl From<model::PoseEstimations> for PyPoseEstimations {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One object segmentation mask.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -667,6 +706,7 @@ pub(super) struct PySegmentationMask {
     bitmap: Option<PyBitmapData>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::SegmentationMask> for PySegmentationMask {
     fn from(value: model::SegmentationMask) -> Self {
         let model::SegmentationMask { object, bitmap } = value;
@@ -717,6 +757,7 @@ impl From<model::SegmentationMasks> for PySegmentationMasks {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One tracked object's path.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -736,6 +777,7 @@ pub(super) struct PyTrackTrace {
     points: Option<Vec<PyPoint2d>>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::TrackTrace> for PyTrackTrace {
     fn from(value: model::TrackTrace) -> Self {
         let model::TrackTrace {
@@ -791,6 +833,7 @@ impl From<model::TrackTraces> for PyTrackTraces {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One semantic segmentation mask.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -808,6 +851,7 @@ pub(super) struct PySemanticSegmentationMask {
     bitmap: Option<PyBitmapData>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::SemanticSegmentationMask> for PySemanticSegmentationMask {
     fn from(value: model::SemanticSegmentationMask) -> Self {
         Self {
@@ -817,6 +861,7 @@ impl From<model::SemanticSegmentationMask> for PySemanticSegmentationMask {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One instance segmentation mask.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -840,6 +885,7 @@ pub(super) struct PyInstanceSegmentationMask {
     bounding_box: Option<PyBoundingBox>,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::InstanceSegmentationMask> for PyInstanceSegmentationMask {
     fn from(value: model::InstanceSegmentationMask) -> Self {
         Self {
@@ -852,6 +898,7 @@ impl From<model::InstanceSegmentationMask> for PyInstanceSegmentationMask {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One speech inference window.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -881,6 +928,7 @@ pub(super) struct PyVoiceActivityDetection {
     discontinuity: bool,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::VoiceActivityDetection> for PyVoiceActivityDetection {
     fn from(value: model::VoiceActivityDetection) -> Self {
         Self {
@@ -896,6 +944,7 @@ impl From<model::VoiceActivityDetection> for PyVoiceActivityDetection {
     }
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 /// One model turn assessment, not a conversation-controller decision.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -925,6 +974,7 @@ pub(super) struct PyTurnDetection {
     discontinuity: bool,
 }
 
+#[cfg(not(feature = "opk-sdk-v1"))]
 impl From<model::TurnDetection> for PyTurnDetection {
     fn from(value: model::TurnDetection) -> Self {
         Self {
@@ -1081,15 +1131,39 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyProducerInfo>()?;
     module.add_class::<PyLayerInfo>()?;
     #[cfg(feature = "opk-sdk-v1")]
-    module.add_class::<PyImageSpace>()?;
-    #[cfg(feature = "opk-sdk-v1")]
-    module.add_class::<PyCoordinateUnits>()?;
-    #[cfg(feature = "opk-sdk-v1")]
-    module.add_class::<PyPersonPresenceResult>()?;
-    #[cfg(feature = "opk-sdk-v1")]
-    module.add_class::<PyPersonPresences>()?;
-    #[cfg(feature = "opk-sdk-v1")]
-    module.add_class::<PyClassificationKind>()?;
+    {
+        module.add_class::<types::PyImageSpace>()?;
+        module.add_class::<types::PyCoordinateUnits>()?;
+        module.add_class::<types::PyPersonPresenceResult>()?;
+        module.add_class::<PyPersonPresences>()?;
+        module.add_class::<types::PyClassificationKind>()?;
+        module.add_class::<types::PyBitmapEncoding>()?;
+        module.add_class::<types::PyEmbeddingMetric>()?;
+        module.add_class::<types::PyOpacityMeaning>()?;
+        module.add_class::<types::PyTrackAssociationKind>()?;
+        module.add_class::<types::PyTrackObservationState>()?;
+        module.add_class::<types::PyTrackingTimeSource>()?;
+        module.add_class::<types::PyEmbeddingSpace>()?;
+        module.add_class::<types::PyTrackIdentity>()?;
+        module.add_class::<types::PyTrackAssociation>()?;
+        module.add_class::<types::PyTrackingSample>()?;
+        module.add_class::<types::PyFrameRate>()?;
+        module.add_class::<types::PyScopeTiming>()?;
+        module.add_class::<PyPerformanceMeasurements>()?;
+        module.add_class::<types::PyCameraContactResult>()?;
+        module.add_class::<types::PyCameraContact>()?;
+        module.add_class::<PyCameraContacts>()?;
+        module.add_class::<types::PyGazeAngles>()?;
+        module.add_class::<types::PyGazeMeasurement>()?;
+        module.add_class::<PyGazeMeasurements>()?;
+    }
+    #[cfg(feature = "opk-sdk-v1-2")]
+    {
+        module.add_class::<types::PyAudioWindow>()?;
+        module.add_class::<PyAudioWindows>()?;
+        module.add_class::<types::PyPitchEstimate>()?;
+        module.add_class::<PyPitchEstimates>()?;
+    }
     module.add_class::<PyBoundingBox>()?;
     module.add_class::<PyPoint2d>()?;
     module.add_class::<PyBitmapData>()?;
@@ -1106,9 +1180,12 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyObjectEmbeddings>()?;
     module.add_class::<PyObjectTrack>()?;
     module.add_class::<PyObjectTracks>()?;
-    module.add_class::<PyPerformanceOverlay>()?;
-    module.add_class::<PyPoseEstimation>()?;
-    module.add_class::<PyPoseEstimations>()?;
+    #[cfg(not(feature = "opk-sdk-v1"))]
+    {
+        module.add_class::<PyPerformanceOverlay>()?;
+        module.add_class::<PyPoseEstimation>()?;
+        module.add_class::<PyPoseEstimations>()?;
+    }
     module.add_class::<PySegmentationMask>()?;
     module.add_class::<PySegmentationMasks>()?;
     module.add_class::<PyTrackTrace>()?;
