@@ -206,16 +206,19 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
         run: |
-          if [[ -f "services/$SERVICE/Cargo.toml" ]]; then
+          if [[ "$SERVICE" == perception || -f "services/$SERVICE/Cargo.toml" ]]; then
             source .github/scripts/rust-notices/toolchain.env
             echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -f "services/$SERVICE/Cargo.toml" ]]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Rust for notice collection
-        if: steps.rust-service.outputs.enabled == 'true'
+        if: steps.rust-service.outputs.needed == 'true'
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
         with:
           toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
@@ -236,6 +239,15 @@ jobs:
             --no-build-deps --override-filename rust
           mv "services/$SERVICE/rust.json" "$RUNNER_TEMP/rust-sbom.json"
           echo "RUST_SBOM=$RUNNER_TEMP/rust-sbom.json" >> "$GITHUB_ENV"
+
+      - name: Prepare Perception Rust dependency notices
+        if: steps.rust-service.outputs.needed == 'true' && matrix.service == 'perception'
+        run: |
+          source .github/scripts/rust-notices/toolchain.env
+          cargo install --locked cargo-about \
+            --version "$CARGO_ABOUT_VERSION" --features cli
+          python .github/scripts/sbom/collect_iceoryx_notices.py \
+            . "$RUNNER_TEMP/iceoryx-source"
 
       - name: Set up Go for publishing tools
         if: steps.publish-plan.outputs.should_publish == 'true'
@@ -326,6 +338,16 @@ jobs:
             notices="$RUNNER_TEMP/rust-notices-${SERVICE}"
             docker cp "$container:/usr/share/licenses/cairn/rust" "$notices"
             diff --recursive "services/$SERVICE/notices/rust" "$notices"
+          fi
+          if [[ "$SERVICE" == perception ]]; then
+            notices="$RUNNER_TEMP/iceoryx-notices"
+            sbom="$RUNNER_TEMP/iceoryx2.cdx.json"
+            docker cp "$container:/usr/share/licenses/cairn/iceoryx2-rust" \
+              "$notices"
+            docker cp "$container:/usr/share/cairn/sbom/iceoryx2-all-targets.cdx.json" \
+              "$sbom"
+            python .github/scripts/sbom/verify_iceoryx_notices.py \
+              . --notices "$notices" --sbom "$sbom"
           fi
           probe_notices="$RUNNER_TEMP/probe-notices-${SERVICE}"
           docker cp "$container:/usr/share/licenses/cairn/grpc-health-probe" "$probe_notices"

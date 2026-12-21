@@ -35,6 +35,8 @@ jobs:
         services/*/scripts/source_links.py
         services/media/Dockerfile
         services/perception/Dockerfile
+        services/perception/pyproject.toml
+        uv.lock
         lib/Cargo.toml
         lib/Cargo.lock
         lib/crates/*/Cargo.toml
@@ -76,6 +78,10 @@ jobs:
 
       - name: Check PipeWire inventory against committed build pins
         run: python .github/scripts/sbom/check_pipewire.py services/media services/perception
+
+      - name: Check Perception native dependency review inputs
+        run: >-
+          python .github/scripts/sbom/verify_iceoryx_notices.py .
 
       - name: Test source report format
         run: |

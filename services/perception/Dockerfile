@@ -212,6 +212,12 @@ COPY --from=opk-package-acquisition /opt/opk/ /opt/opk/
 COPY --from=python-dependencies --chown=perception-service:perception-service \
   /app/.venv /app/.venv
 COPY --from=python-dependencies /app/wheel-sbom.spdx.json /usr/share/cairn/sbom/wheel-sbom.spdx.json
+# Syft discovers *.cdx.json, not Maturin's *.cyclonedx.json filename.
+COPY --from=python-dependencies \
+  /app/.venv/lib/python3.13/site-packages/iceoryx2-*.dist-info/sboms/iceoryx2-ffi-python.cyclonedx.json \
+  /usr/share/cairn/sbom/iceoryx2-all-targets.cdx.json
+# hadolint ignore=DL3022
+COPY --from=workspace lib/crates/cairn/SBOM-DISCLAIMER.txt /usr/share/cairn/sbom/SBOM-DISCLAIMER.txt
 COPY --chown=perception-service:perception-service src /app/src
 
 COPY --from=grpc-health-probe /ko-app/grpc-health-probe /usr/local/bin/grpc_health_probe

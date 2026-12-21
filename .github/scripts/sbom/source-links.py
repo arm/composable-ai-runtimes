@@ -13,6 +13,12 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from urllib.request import urlopen
 
 PYPI_SOURCE_LOOKUP_IGNORES: set[str] = {"open-perception-kit"}
+# Wheel-only release: all ten flatbuffers/*.py files match this upstream commit.
+PYPI_SOURCE_FALLBACKS = {
+    ("flatbuffers", "25.12.19"): (
+        "https://github.com/google/flatbuffers/archive/7e163021e59cca4f8e1e35a7c828b5c6b7915953.tar.gz"
+    ),
+}
 
 
 class SourceReference(NamedTuple):
@@ -110,6 +116,8 @@ def python_source_links(project: str, version: str) -> list[tuple[str, str]]:
         for file in files
         if file["packagetype"] == "sdist"
     ]
+    if not links and (project, version) in PYPI_SOURCE_FALLBACKS:
+        return [("Upstream source", PYPI_SOURCE_FALLBACKS[project, version])]
     if not links:
         raise RuntimeError(f"No source distribution for Python {project}={version}")
     return links
@@ -170,7 +178,8 @@ def build_report(
         (
             "APT source links include descriptors and source/packaging archives. "
             "Historical Debian versions link to their exact Snapshot page. "
-            "Python links point to PyPI source distributions for the exact version. No source archives are downloaded."
+            "Python links point to PyPI source distributions or reviewed upstream archives for the exact version. "
+            "No source archives are downloaded."
         ),
         "",
         "| Ecosystem | Project | Source version | Reported licenses | Source files |",
