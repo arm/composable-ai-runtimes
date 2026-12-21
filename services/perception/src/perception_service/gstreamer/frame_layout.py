@@ -12,6 +12,8 @@ gi.require_version("Gst", "1.0")
 gi.require_version("GstVideo", "1.0")
 from gi.repository import Gst, GstVideo
 
+from perception_service.errors import ResourceExhaustedError
+
 _CHANNELS_PER_PIXEL = {"BGRA": 4, "RGBA": 4, "RGB": 3, "BGR": 3, "GRAY8": 1}
 
 
@@ -23,7 +25,9 @@ class PackedFrame:
     pixels: bytearray
 
 
-def pack_sample(sample: Gst.Sample) -> PackedFrame:
+def pack_sample(
+    sample: Gst.Sample, *, max_packed_frame_bytes: int | None = None
+) -> PackedFrame:
     caps = sample.get_caps()
     buffer = sample.get_buffer()
     if caps is None or buffer is None:
@@ -43,6 +47,11 @@ def pack_sample(sample: Gst.Sample) -> PackedFrame:
     if info.width <= 0 or info.height <= 0:
         raise ValueError(f"invalid video dimensions: {info.width}x{info.height}")
     row_bytes = info.width * channels
+    if (
+        max_packed_frame_bytes is not None
+        and row_bytes * info.height > max_packed_frame_bytes
+    ):
+        raise ResourceExhaustedError("packed frame exceeds response capacity")
 
     pixels = _pack_buffer_rows(buffer, info, row_bytes)
     return PackedFrame(info.width, info.height, format_name, pixels)
@@ -110,9 +119,7 @@ def _validate_and_parse_buffer_layout(
     if buffer.n_memory() != 1:
         raise ValueError("multi-memory video is unsupported")
 
-    stride, offset = _video_plane_layout(
-        GstVideo.buffer_get_video_meta(buffer), info
-    )
+    stride, offset = _video_plane_layout(GstVideo.buffer_get_video_meta(buffer), info)
     if stride < row_bytes:
         raise ValueError(
             f"unsupported video plane stride {stride} (row needs {row_bytes} bytes)"

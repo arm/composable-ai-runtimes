@@ -78,6 +78,24 @@ uv run perception_service
 | `--redis-queue-size` | `64` | Maximum pending messages per event queue. |
 | `--redis-timeout` | `1.0` | Redis connect and socket timeout in seconds. |
 
+### Environment
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CAIRN_BIND_HOST` | `0.0.0.0` | Default for `--host`. |
+| `CAIRN_REDIS_URL` | `redis://messaging-service:6379/0` | Default for `--redis-url`. |
+| `LOG_LEVEL` | `INFO` | Logging level on stderr. |
+| `OPK_MODEL_SCHEMA_PATH` | `/opt/opk/share/opk/schemas/json/v1` | Packaged image's default for `--model-schema-path`. |
+| `CAIRN_RESULTS_SAMPLE_WAIT_MS` | `2000` | Adapter sample wait (0–60000 ms), separate from the SDK deadline. |
+| `CAIRN_RESULTS_MAX_CLIENTS` | `1` | Clients per endpoint (1–16). |
+| `CAIRN_RESULTS_ACTIVE_REQUESTS_PER_CLIENT` | `1` | Pending requests per client (1–16); sample reads remain serial. |
+| `CAIRN_RESULTS_MAX_BORROWED_RESPONSES` | `2` | Borrowed responses per native request channel (1–16). The default lets a client retain one frame while requesting the next. At 1, holding a frame can cause `ExceedsMaxBorrows` when the channel is reused. |
+| `CAIRN_RESULTS_MAX_REPLY_MIB` | `32` | Reply ceiling (1–64 MiB). A 3840 × 2160 BGRA frame needs 31.64 MiB before serialization. Increase this limit for larger replies. |
+
+`CAIRN_RESULTS_*` limits apply per endpoint. The service controls how many
+sessions can run. Higher client, request, or response limits increase shared
+memory requirements for every session.
+
 Without a model path, the service starts with no registered models. A model
 package contains `opchain.json`, `model.json`, and its referenced model files.
 OPK packages use string descriptor versions (for example, `"1.0.0"` in

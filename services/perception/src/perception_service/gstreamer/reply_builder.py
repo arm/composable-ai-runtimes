@@ -37,7 +37,11 @@ _PIXEL_FORMATS = {
 
 
 def build_perception_result_reply_from_gst_sample(
-    builder: flatbuffers.Builder, gst_sample: Gst.Sample, *, include_frame: bool
+    builder: flatbuffers.Builder,
+    gst_sample: Gst.Sample,
+    *,
+    include_frame: bool,
+    max_packed_frame_bytes: int | None = None,
 ) -> int:
     gst_buffer = gst_sample.get_buffer()
     if gst_buffer is None:
@@ -50,7 +54,11 @@ def build_perception_result_reply_from_gst_sample(
         return _build_success_reply(builder, presentation_time_ns, None)
 
     try:
-        packed_frame = pack_sample(gst_sample)
+        packed_frame = pack_sample(
+            gst_sample, max_packed_frame_bytes=max_packed_frame_bytes
+        )
+    except ResourceExhaustedError:
+        return _build_error_reply(builder, ReplyStatus.ReplyStatus.ResourceExhausted)
     except ValueError:
         return _build_error_reply(builder, ReplyStatus.ReplyStatus.UnsupportedFrame)
     except MemoryError:
@@ -66,6 +74,7 @@ def pull_gst_sample_and_build_perception_result_reply(
     frame_wait_timeout_ns: int,
     *,
     include_frame: bool,
+    max_packed_frame_bytes: int | None = None,
 ) -> int:
     """Select a real sample with the timed reader, then build its reply."""
     if not 0 <= frame_wait_timeout_ns < Gst.CLOCK_TIME_NONE:
@@ -85,7 +94,10 @@ def pull_gst_sample_and_build_perception_result_reply(
     if sample_read.sample is None:
         return _build_error_reply(builder, ReplyStatus.ReplyStatus.InternalError)
     return build_perception_result_reply_from_gst_sample(
-        builder, sample_read.sample, include_frame=include_frame
+        builder,
+        sample_read.sample,
+        include_frame=include_frame,
+        max_packed_frame_bytes=max_packed_frame_bytes,
     )
 
 
@@ -115,6 +127,12 @@ def _build_success_reply(
     if frame_table_offset is not None:
         Reply.PerceptionInferenceResultAddFrame(builder, frame_table_offset)
     return Reply.PerceptionInferenceResultEnd(builder)
+
+
+def serialize_error_reply(reply_status: int) -> memoryview:
+    builder = flatbuffers.Builder(0)
+    builder.Finish(_build_error_reply(builder, reply_status))
+    return memoryview(builder.Bytes)[builder.Head() :]
 
 
 def _build_error_reply(builder: flatbuffers.Builder, reply_status: int) -> int:
