@@ -324,6 +324,26 @@
       "version": "1.0.4"
     },
     {
+      "author": "Allen Welkie <>, James Munns <james@onevariable.com>",
+      "bom-ref": "CycloneDxRef-Component-cobs-0.3.0",
+      "description": "    This is an implementation of the Consistent Overhead Byte Stuffing (COBS) algorithm.\n    COBS is an algorithm for transforming a message into an encoding where a specific value\n    (the \"sentinel\" value) is not used. This value can then be used to mark frame boundaries\n    in a serial communication channel. ",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/jamesmunns/cobs.rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "cobs",
+      "purl": "pkg:cargo/cobs@0.3.0",
+      "type": "library",
+      "version": "0.3.0"
+    },
+    {
       "author": "Markus Westerlind <marwes91@gmail.com>",
       "bom-ref": "CycloneDxRef-Component-combine-4.6.8",
       "description": "Fast parser combinators on arbitrary streams with zero-copy support.",
@@ -398,6 +418,102 @@
       "purl": "pkg:cargo/either@1.18.0",
       "type": "library",
       "version": "1.18.0"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-embedded-io-0.4.0",
+      "description": "Embedded IO traits",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/embassy-rs/embedded-io"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "embedded-io",
+      "purl": "pkg:cargo/embedded-io@0.4.0",
+      "type": "library",
+      "version": "0.4.0"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-embedded-io-0.6.1",
+      "description": "Embedded IO traits",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/rust-embedded/embedded-hal"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "embedded-io",
+      "purl": "pkg:cargo/embedded-io@0.6.1",
+      "type": "library",
+      "version": "0.6.1"
+    },
+    {
+      "author": "Stephane Raux <stephaneyfx@gmail.com>",
+      "bom-ref": "CycloneDxRef-Component-enum-iterator-2.3.0",
+      "description": "Tools to iterate over all values of a type (e.g. all variants of an enumeration)",
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://docs.rs/enum-iterator"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/stephaneyfx/enum-iterator"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/stephaneyfx/enum-iterator.git"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "0BSD"
+        }
+      ],
+      "name": "enum-iterator",
+      "purl": "pkg:cargo/enum-iterator@2.3.0",
+      "type": "library",
+      "version": "2.3.0"
+    },
+    {
+      "author": "Stephane Raux <stephaneyfx@gmail.com>",
+      "bom-ref": "CycloneDxRef-Component-enum-iterator-derive-1.5.0",
+      "description": "Procedural macro to derive Sequence",
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://docs.rs/enum-iterator-derive"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/stephaneyfx/enum-iterator"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/stephaneyfx/enum-iterator.git"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "0BSD"
+        }
+      ],
+      "name": "enum-iterator-derive",
+      "purl": "pkg:cargo/enum-iterator-derive@1.5.0",
+      "type": "application",
+      "version": "1.5.0"
     },
     {
       "author": "",
@@ -529,7 +645,7 @@
     },
     {
       "author": "Robert Winslow <hello@rwinslow.com>, FlatBuffers Maintainers",
-      "bom-ref": "CycloneDxRef-Component-flatbuffers-25.9.23",
+      "bom-ref": "CycloneDxRef-Component-flatbuffers-25.12.19",
       "description": "Official FlatBuffers Rust runtime library.",
       "externalReferences": [
         {
@@ -547,9 +663,9 @@
         }
       ],
       "name": "flatbuffers",
-      "purl": "pkg:cargo/flatbuffers@25.9.23",
+      "purl": "pkg:cargo/flatbuffers@25.12.19",
       "type": "library",
-      "version": "25.9.23"
+      "version": "25.12.19"
     },
     {
       "author": "Alex Crichton <alex@alexcrichton.com>",
@@ -1066,6 +1182,534 @@
       "purl": "pkg:cargo/hyper-util@0.1.20",
       "type": "library",
       "version": "0.1.20"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-0.10.1",
+      "description": "iceoryx2: Lock-Free Zero-Copy Interprocess Communication",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2",
+      "purl": "pkg:cargo/iceoryx2@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+      "description": "iceoryx2: concurrency primitives",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-concurrency",
+      "purl": "pkg:cargo/iceoryx2-bb-concurrency@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-container-0.10.1",
+      "description": "iceoryx2: IPC shared memory compatible containers",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-container",
+      "purl": "pkg:cargo/iceoryx2-bb-container@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1",
+      "description": "iceoryx2: [internal] helper derive proc-macros",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-derive-macros",
+      "purl": "pkg:cargo/iceoryx2-bb-derive-macros@0.10.1",
+      "type": "application",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+      "description": "iceoryx2: [internal] elementary constructs that have (almost) no dependencies at all",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-elementary",
+      "purl": "pkg:cargo/iceoryx2-bb-elementary@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+      "description": "iceoryx2: [internal] elementary traits that have (almost) no dependencies at all",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-elementary-traits",
+      "purl": "pkg:cargo/iceoryx2-bb-elementary-traits@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-flatbuffers-0.10.1",
+      "description": "iceoryx2: [internal] helper functions for smooth flatbuffer integration",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-flatbuffers",
+      "purl": "pkg:cargo/iceoryx2-bb-flatbuffers@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-linux-0.10.1",
+      "description": "iceoryx2: [internal] high level safe abstractions for low level unsafe linux constructs",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-linux",
+      "purl": "pkg:cargo/iceoryx2-bb-linux@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-lock-free-0.10.1",
+      "description": "iceoryx2: [internal] lock-free containers and constructs",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-lock-free",
+      "purl": "pkg:cargo/iceoryx2-bb-lock-free@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-loggers-0.10.1",
+      "description": "iceoryx2: [internal] swappable logger implementations",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-loggers",
+      "purl": "pkg:cargo/iceoryx2-bb-loggers@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-memory-0.10.1",
+      "description": "iceoryx2: [internal] allocators and tools for memory management",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-memory",
+      "purl": "pkg:cargo/iceoryx2-bb-memory@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-posix-0.10.1",
+      "description": "iceoryx2: [internal] high level safe abstractions for low level unsafe posix constructs",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-posix",
+      "purl": "pkg:cargo/iceoryx2-bb-posix@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-print-0.10.1",
+      "description": "iceoryx2: [internal] abstraction over character printing",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-print",
+      "purl": "pkg:cargo/iceoryx2-bb-print@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-bb-system-types-0.10.1",
+      "description": "iceoryx2: [internal] strong types that represents low level constructs like file, path, ip address, etc...",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-bb-system-types",
+      "purl": "pkg:cargo/iceoryx2-bb-system-types@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-cal-0.10.1",
+      "description": "iceoryx2: [internal] high-level traits and implementations that represents OS primitives in an exchangeable fashion",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-cal",
+      "purl": "pkg:cargo/iceoryx2-cal@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-log-0.10.1",
+      "description": "iceoryx2: logger front-end",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-log",
+      "purl": "pkg:cargo/iceoryx2-log@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-log-types-0.10.1",
+      "description": "iceoryx2: logger types and traits",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-log-types",
+      "purl": "pkg:cargo/iceoryx2-log-types@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-pal-concurrency-sync-0.10.1",
+      "description": "iceoryx2: [internal] low-level basic building blocks to implement posix mutex, condition variables etc.",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-pal-concurrency-sync",
+      "purl": "pkg:cargo/iceoryx2-pal-concurrency-sync@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-pal-configuration-0.10.1",
+      "description": "iceoryx2: [internal] platform specific settings",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-pal-configuration",
+      "purl": "pkg:cargo/iceoryx2-pal-configuration@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-pal-os-api-0.10.1",
+      "description": "iceoryx2: [internal] OS api layer for OS specific features",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-pal-os-api",
+      "purl": "pkg:cargo/iceoryx2-pal-os-api@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-pal-posix-0.10.1",
+      "description": "iceoryx2: [internal] A posix layer that ensures uniform posix behavior on all platforms according to https://posix.opengroup.org",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-pal-posix",
+      "purl": "pkg:cargo/iceoryx2-pal-posix@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-iceoryx2-pal-print-0.10.1",
+      "description": "iceoryx2: [internal] abstraction over character printing",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://iceoryx.io"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eclipse-iceoryx/iceoryx2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "iceoryx2-pal-print",
+      "purl": "pkg:cargo/iceoryx2-pal-print@0.10.1",
+      "type": "library",
+      "version": "0.10.1"
     },
     {
       "author": "The ICU4X Project Developers",
@@ -1593,7 +2237,7 @@
     },
     {
       "author": "",
-      "bom-ref": "CycloneDxRef-Component-open_perception_kit-0.1.3",
+      "bom-ref": "CycloneDxRef-Component-open_perception_kit-1.2.0",
       "description": "Generated open_perception_kit Rust SDK",
       "externalReferences": [],
       "licenses": [
@@ -1602,24 +2246,9 @@
         }
       ],
       "name": "open_perception_kit",
-      "purl": "pkg:cargo/open_perception_kit@0.1.3",
+      "purl": "pkg:cargo/open_perception_kit@1.2.0",
       "type": "library",
-      "version": "0.1.3"
-    },
-    {
-      "author": "",
-      "bom-ref": "CycloneDxRef-Component-open_perception_kit-1.0.0",
-      "description": "Generated open_perception_kit Rust SDK",
-      "externalReferences": [],
-      "licenses": [
-        {
-          "expression": "Apache-2.0"
-        }
-      ],
-      "name": "open_perception_kit",
-      "purl": "pkg:cargo/open_perception_kit@1.0.0",
-      "type": "library",
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "author": "Stjepan Glavina <stjepang@gmail.com>, The Rust Project Developers",
@@ -1752,6 +2381,30 @@
       "purl": "pkg:cargo/pin-project-lite@0.2.17",
       "type": "library",
       "version": "0.2.17"
+    },
+    {
+      "author": "James Munns <james@onevariable.com>",
+      "bom-ref": "CycloneDxRef-Component-postcard-1.2.0",
+      "description": "A no_std + serde compatible message library for Rust",
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://docs.rs/postcard/"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/jamesmunns/postcard"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "postcard",
+      "purl": "pkg:cargo/postcard@1.2.0",
+      "type": "library",
+      "version": "1.2.0"
     },
     {
       "author": "The ICU4X Project Developers",
@@ -2242,6 +2895,46 @@
       "version": "1.0.229"
     },
     {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-serde_spanned-1.1.1",
+      "description": "Serde-compatible spanned Value",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/toml-rs/toml"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "serde_spanned",
+      "purl": "pkg:cargo/serde_spanned@1.1.1",
+      "type": "library",
+      "version": "1.1.1"
+    },
+    {
+      "author": "Armin Ronacher <armin.ronacher@active-4.com>",
+      "bom-ref": "CycloneDxRef-Component-sha1_smol-1.0.1",
+      "description": "Minimal dependency-free implementation of SHA1 for Rust.",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mitsuhiko/sha1-smol"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "sha1_smol",
+      "purl": "pkg:cargo/sha1_smol@1.0.1",
+      "type": "library",
+      "version": "1.0.1"
+    },
+    {
       "author": "Carl Lerche <me@carllerche.com>",
       "bom-ref": "CycloneDxRef-Component-slab-0.4.12",
       "description": "Pre-allocated storage for a uniform data type",
@@ -2466,6 +3159,78 @@
       "version": "3.27.0"
     },
     {
+      "author": "David Tolnay <dtolnay@gmail.com>",
+      "bom-ref": "CycloneDxRef-Component-thiserror-2.0.21",
+      "description": "derive(Error)",
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://docs.rs/thiserror"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/dtolnay/thiserror"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "thiserror",
+      "purl": "pkg:cargo/thiserror@2.0.21",
+      "type": "library",
+      "version": "2.0.21"
+    },
+    {
+      "author": "David Tolnay <dtolnay@gmail.com>",
+      "bom-ref": "CycloneDxRef-Component-thiserror-impl-2.0.21",
+      "description": "Implementation detail of the `thiserror` crate",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/dtolnay/thiserror"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "thiserror-impl",
+      "purl": "pkg:cargo/thiserror-impl@2.0.21",
+      "type": "application",
+      "version": "2.0.21"
+    },
+    {
+      "author": "Zakarum <zakarumych@ya.ru>",
+      "bom-ref": "CycloneDxRef-Component-tiny-fn-0.1.9",
+      "description": "Type erased closures on stack",
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://docs.rs/tiny-fn"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/zakarumych/tiny-fn"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/zakarumych/tiny-fn"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "tiny-fn",
+      "purl": "pkg:cargo/tiny-fn@0.1.9",
+      "type": "library",
+      "version": "0.1.9"
+    },
+    {
       "author": "The ICU4X Project Developers",
       "bom-ref": "CycloneDxRef-Component-tinystr-0.8.4",
       "description": "A small ASCII-only bounded length string representation.",
@@ -2580,6 +3345,86 @@
       "purl": "pkg:cargo/tokio-util@0.7.19",
       "type": "library",
       "version": "0.7.19"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-toml-0.9.12+spec-1.1.0",
+      "description": "A native Rust encoder and decoder of TOML-formatted files and streams. Provides\nimplementations of the standard Serialize/Deserialize traits for TOML data to\nfacilitate deserializing and serializing Rust structures.\n",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/toml-rs/toml"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "toml",
+      "purl": "pkg:cargo/toml@0.9.12%2Bspec-1.1.0",
+      "type": "library",
+      "version": "0.9.12+spec-1.1.0"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-toml_datetime-0.7.5+spec-1.1.0",
+      "description": "A TOML-compatible datetime type",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/toml-rs/toml"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "toml_datetime",
+      "purl": "pkg:cargo/toml_datetime@0.7.5%2Bspec-1.1.0",
+      "type": "library",
+      "version": "0.7.5+spec-1.1.0"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-toml_parser-1.1.3+spec-1.1.0",
+      "description": "Yet another format-preserving TOML parser.",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/toml-rs/toml"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "toml_parser",
+      "purl": "pkg:cargo/toml_parser@1.1.3%2Bspec-1.1.0",
+      "type": "library",
+      "version": "1.1.3+spec-1.1.0"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-toml_writer-1.1.2+spec-1.1.0",
+      "description": "A low-level interface for writing out TOML\n",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/toml-rs/toml"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "toml_writer",
+      "purl": "pkg:cargo/toml_writer@1.1.2%2Bspec-1.1.0",
+      "type": "library",
+      "version": "1.1.2+spec-1.1.0"
     },
     {
       "author": "Lucio Franco <luciofranco14@gmail.com>",
@@ -3002,6 +3847,26 @@
       "version": "0.2.1"
     },
     {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows-sys-0.48.0",
+      "description": "Rust for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows-sys",
+      "purl": "pkg:cargo/windows-sys@0.48.0",
+      "type": "library",
+      "version": "0.48.0"
+    },
+    {
       "author": "",
       "bom-ref": "CycloneDxRef-Component-windows-sys-0.61.2",
       "description": "Rust for Windows",
@@ -3020,6 +3885,206 @@
       "purl": "pkg:cargo/windows-sys@0.61.2",
       "type": "library",
       "version": "0.61.2"
+    },
+    {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows-targets-0.48.5",
+      "description": "Import libs for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows-targets",
+      "purl": "pkg:cargo/windows-targets@0.48.5",
+      "type": "library",
+      "version": "0.48.5"
+    },
+    {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows_aarch64_gnullvm-0.48.5",
+      "description": "Import lib for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows_aarch64_gnullvm",
+      "purl": "pkg:cargo/windows_aarch64_gnullvm@0.48.5",
+      "type": "library",
+      "version": "0.48.5"
+    },
+    {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows_aarch64_msvc-0.48.5",
+      "description": "Import lib for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows_aarch64_msvc",
+      "purl": "pkg:cargo/windows_aarch64_msvc@0.48.5",
+      "type": "library",
+      "version": "0.48.5"
+    },
+    {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows_i686_gnu-0.48.5",
+      "description": "Import lib for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows_i686_gnu",
+      "purl": "pkg:cargo/windows_i686_gnu@0.48.5",
+      "type": "library",
+      "version": "0.48.5"
+    },
+    {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows_i686_msvc-0.48.5",
+      "description": "Import lib for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows_i686_msvc",
+      "purl": "pkg:cargo/windows_i686_msvc@0.48.5",
+      "type": "library",
+      "version": "0.48.5"
+    },
+    {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows_x86_64_gnu-0.48.5",
+      "description": "Import lib for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows_x86_64_gnu",
+      "purl": "pkg:cargo/windows_x86_64_gnu@0.48.5",
+      "type": "library",
+      "version": "0.48.5"
+    },
+    {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows_x86_64_gnullvm-0.48.5",
+      "description": "Import lib for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows_x86_64_gnullvm",
+      "purl": "pkg:cargo/windows_x86_64_gnullvm@0.48.5",
+      "type": "library",
+      "version": "0.48.5"
+    },
+    {
+      "author": "Microsoft",
+      "bom-ref": "CycloneDxRef-Component-windows_x86_64_msvc-0.48.5",
+      "description": "Import lib for Windows",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/microsoft/windows-rs"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "name": "windows_x86_64_msvc",
+      "purl": "pkg:cargo/windows_x86_64_msvc@0.48.5",
+      "type": "library",
+      "version": "0.48.5"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-winnow-0.7.15",
+      "description": "A byte-oriented, zero-copy, parser combinators library",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/winnow-rs/winnow"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "winnow",
+      "purl": "pkg:cargo/winnow@0.7.15",
+      "type": "library",
+      "version": "0.7.15"
+    },
+    {
+      "author": "",
+      "bom-ref": "CycloneDxRef-Component-winnow-1.0.4",
+      "description": "A byte-oriented, zero-copy, parser combinators library",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/winnow-rs/winnow"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "winnow",
+      "purl": "pkg:cargo/winnow@1.0.4",
+      "type": "library",
+      "version": "1.0.4"
     },
     {
       "author": "The ICU4X Project Developers",
@@ -3249,9 +4314,9 @@
     {
       "dependsOn": [
         "CycloneDxRef-Component-arm-cairn-media-0.0.2",
-        "CycloneDxRef-Component-flatbuffers-25.9.23",
-        "CycloneDxRef-Component-open_perception_kit-0.1.3",
-        "CycloneDxRef-Component-open_perception_kit-1.0.0",
+        "CycloneDxRef-Component-flatbuffers-25.12.19",
+        "CycloneDxRef-Component-iceoryx2-0.10.1",
+        "CycloneDxRef-Component-open_perception_kit-1.2.0",
         "CycloneDxRef-Component-prost-0.14.3",
         "CycloneDxRef-Component-tokio-1.53.1",
         "CycloneDxRef-Component-tonic-0.14.5",
@@ -3315,6 +4380,12 @@
     },
     {
       "dependsOn": [
+        "CycloneDxRef-Component-thiserror-2.0.21"
+      ],
+      "ref": "CycloneDxRef-Component-cobs-0.3.0"
+    },
+    {
+      "dependsOn": [
         "CycloneDxRef-Component-bytes-1.11.1",
         "CycloneDxRef-Component-futures-core-0.3.34",
         "CycloneDxRef-Component-memchr-2.8.3",
@@ -3331,6 +4402,20 @@
         "CycloneDxRef-Component-syn-3.0.4"
       ],
       "ref": "CycloneDxRef-Component-displaydoc-0.2.7"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-enum-iterator-derive-1.5.0"
+      ],
+      "ref": "CycloneDxRef-Component-enum-iterator-2.3.0"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-proc-macro2-1.0.107",
+        "CycloneDxRef-Component-quote-1.0.47",
+        "CycloneDxRef-Component-syn-2.0.119"
+      ],
+      "ref": "CycloneDxRef-Component-enum-iterator-derive-1.5.0"
     },
     {
       "dependsOn": [
@@ -3357,7 +4442,7 @@
       "dependsOn": [
         "CycloneDxRef-Component-bitflags-2.13.1"
       ],
-      "ref": "CycloneDxRef-Component-flatbuffers-25.9.23"
+      "ref": "CycloneDxRef-Component-flatbuffers-25.12.19"
     },
     {
       "dependsOn": [
@@ -3492,6 +4577,209 @@
     },
     {
       "dependsOn": [
+        "CycloneDxRef-Component-flatbuffers-25.12.19",
+        "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-container-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-flatbuffers-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-lock-free-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-loggers-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-memory-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-posix-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-print-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-system-types-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-cal-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-configuration-0.10.1",
+        "CycloneDxRef-Component-serde-1.0.229",
+        "CycloneDxRef-Component-tiny-fn-0.1.9",
+        "CycloneDxRef-Component-toml-0.9.12+spec-1.1.0"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-concurrency-sync-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1",
+        "CycloneDxRef-Component-serde-1.0.229"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-container-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-proc-macro2-1.0.107",
+        "CycloneDxRef-Component-quote-1.0.47",
+        "CycloneDxRef-Component-syn-2.0.119"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-concurrency-sync-0.10.1",
+        "CycloneDxRef-Component-serde-1.0.229"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-flatbuffers-25.12.19",
+        "CycloneDxRef-Component-iceoryx2-bb-container-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-posix-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-system-types-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-flatbuffers-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-container-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-posix-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-system-types-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-os-api-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-posix-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-linux-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-lock-free-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-print-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-types-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-concurrency-sync-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-posix-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-loggers-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-lock-free-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-posix-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-memory-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-enum-iterator-2.3.0",
+        "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-container-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-print-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-system-types-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-configuration-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-posix-0.10.1",
+        "CycloneDxRef-Component-serde-1.0.229",
+        "CycloneDxRef-Component-tiny-fn-0.1.9"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-posix-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-pal-print-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-print-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-container-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-configuration-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-posix-0.10.1",
+        "CycloneDxRef-Component-serde-1.0.229"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-bb-system-types-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-bb-concurrency-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-container-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-derive-macros-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-elementary-traits-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-linux-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-lock-free-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-memory-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-posix-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-bb-system-types-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-log-0.10.1",
+        "CycloneDxRef-Component-postcard-1.2.0",
+        "CycloneDxRef-Component-serde-1.0.229",
+        "CycloneDxRef-Component-sha1_smol-1.0.1",
+        "CycloneDxRef-Component-tiny-fn-0.1.9",
+        "CycloneDxRef-Component-toml-0.9.12+spec-1.1.0"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-cal-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-log-types-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-concurrency-sync-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-log-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-pal-posix-0.10.1",
+        "CycloneDxRef-Component-libc-0.2.189"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-pal-os-api-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-pal-concurrency-sync-0.10.1",
+        "CycloneDxRef-Component-iceoryx2-pal-configuration-0.10.1",
+        "CycloneDxRef-Component-libc-0.2.189",
+        "CycloneDxRef-Component-windows-sys-0.48.0"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-pal-posix-0.10.1"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-iceoryx2-pal-posix-0.10.1"
+      ],
+      "ref": "CycloneDxRef-Component-iceoryx2-pal-print-0.10.1"
+    },
+    {
+      "dependsOn": [
         "CycloneDxRef-Component-displaydoc-0.2.7",
         "CycloneDxRef-Component-potential_utf-0.1.6",
         "CycloneDxRef-Component-utf8_iter-1.0.4",
@@ -3584,15 +4872,9 @@
     },
     {
       "dependsOn": [
-        "CycloneDxRef-Component-flatbuffers-25.9.23"
+        "CycloneDxRef-Component-flatbuffers-25.12.19"
       ],
-      "ref": "CycloneDxRef-Component-open_perception_kit-0.1.3"
-    },
-    {
-      "dependsOn": [
-        "CycloneDxRef-Component-flatbuffers-25.9.23"
-      ],
-      "ref": "CycloneDxRef-Component-open_perception_kit-1.0.0"
+      "ref": "CycloneDxRef-Component-open_perception_kit-1.2.0"
     },
     {
       "dependsOn": [
@@ -3615,6 +4897,15 @@
         "CycloneDxRef-Component-syn-2.0.119"
       ],
       "ref": "CycloneDxRef-Component-pin-project-internal-1.1.13"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-cobs-0.3.0",
+        "CycloneDxRef-Component-embedded-io-0.4.0",
+        "CycloneDxRef-Component-embedded-io-0.6.1",
+        "CycloneDxRef-Component-serde-1.0.229"
+      ],
+      "ref": "CycloneDxRef-Component-postcard-1.2.0"
     },
     {
       "dependsOn": [
@@ -3766,6 +5057,12 @@
     },
     {
       "dependsOn": [
+        "CycloneDxRef-Component-serde_core-1.0.229"
+      ],
+      "ref": "CycloneDxRef-Component-serde_spanned-1.1.1"
+    },
+    {
+      "dependsOn": [
         "CycloneDxRef-Component-libc-0.2.189",
         "CycloneDxRef-Component-windows-sys-0.61.2"
       ],
@@ -3804,6 +5101,20 @@
         "CycloneDxRef-Component-windows-sys-0.61.2"
       ],
       "ref": "CycloneDxRef-Component-tempfile-3.27.0"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-thiserror-impl-2.0.21"
+      ],
+      "ref": "CycloneDxRef-Component-thiserror-2.0.21"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-proc-macro2-1.0.107",
+        "CycloneDxRef-Component-quote-1.0.47",
+        "CycloneDxRef-Component-syn-3.0.4"
+      ],
+      "ref": "CycloneDxRef-Component-thiserror-impl-2.0.21"
     },
     {
       "dependsOn": [
@@ -3851,6 +5162,29 @@
         "CycloneDxRef-Component-tokio-1.53.1"
       ],
       "ref": "CycloneDxRef-Component-tokio-util-0.7.19"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-serde_core-1.0.229",
+        "CycloneDxRef-Component-serde_spanned-1.1.1",
+        "CycloneDxRef-Component-toml_datetime-0.7.5+spec-1.1.0",
+        "CycloneDxRef-Component-toml_parser-1.1.3+spec-1.1.0",
+        "CycloneDxRef-Component-toml_writer-1.1.2+spec-1.1.0",
+        "CycloneDxRef-Component-winnow-0.7.15"
+      ],
+      "ref": "CycloneDxRef-Component-toml-0.9.12+spec-1.1.0"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-serde_core-1.0.229"
+      ],
+      "ref": "CycloneDxRef-Component-toml_datetime-0.7.5+spec-1.1.0"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-winnow-1.0.4"
+      ],
+      "ref": "CycloneDxRef-Component-toml_parser-1.1.3+spec-1.1.0"
     },
     {
       "dependsOn": [
@@ -3951,9 +5285,27 @@
     },
     {
       "dependsOn": [
+        "CycloneDxRef-Component-windows-targets-0.48.5"
+      ],
+      "ref": "CycloneDxRef-Component-windows-sys-0.48.0"
+    },
+    {
+      "dependsOn": [
         "CycloneDxRef-Component-windows-link-0.2.1"
       ],
       "ref": "CycloneDxRef-Component-windows-sys-0.61.2"
+    },
+    {
+      "dependsOn": [
+        "CycloneDxRef-Component-windows_aarch64_gnullvm-0.48.5",
+        "CycloneDxRef-Component-windows_aarch64_msvc-0.48.5",
+        "CycloneDxRef-Component-windows_i686_gnu-0.48.5",
+        "CycloneDxRef-Component-windows_i686_msvc-0.48.5",
+        "CycloneDxRef-Component-windows_x86_64_gnu-0.48.5",
+        "CycloneDxRef-Component-windows_x86_64_gnullvm-0.48.5",
+        "CycloneDxRef-Component-windows_x86_64_msvc-0.48.5"
+      ],
+      "ref": "CycloneDxRef-Component-windows-targets-0.48.5"
     },
     {
       "dependsOn": [
@@ -4038,7 +5390,7 @@
       "name": "arm-cairn",
       "type": "application"
     },
-    "timestamp": "2026-12-03T14:01:11.375Z",
+    "timestamp": "2026-12-21T10:52:27.032Z",
     "tools": [
       {
         "name": "cargo-sbom",
@@ -4046,7 +5398,7 @@
       }
     ]
   },
-  "serialNumber": "urn:uuid:4fd7b4f8-f5ca-4d0b-a2b2-c073e139fe33",
+  "serialNumber": "urn:uuid:22ee738d-18bb-4359-8c83-e828631f8185",
   "specVersion": "1.6",
   "version": 1
 }

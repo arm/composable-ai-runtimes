@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-use open_perception_kit_v1::fb::open_perception_kit::metadata as opk;
+use open_perception_kit::fb::open_perception_kit::metadata as opk;
 
 use crate::model_result::{ObjectMetadata, ProducerInfo};
 
@@ -712,7 +712,6 @@ impl From<opk::TurnDetectionT> for TurnDetection {
     }
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 /// An audio window's source identity, sample range, and timestamps.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -729,7 +728,6 @@ pub struct AudioWindow {
     pub discontinuity: bool,
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 impl From<opk::AudioWindowT> for AudioWindow {
     fn from(value: opk::AudioWindowT) -> Self {
         Self {
@@ -747,7 +745,6 @@ impl From<opk::AudioWindowT> for AudioWindow {
     }
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 /// One audio-windows payload.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -758,7 +755,6 @@ pub struct AudioWindows {
     pub windows: Option<Vec<AudioWindow>>,
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 impl From<opk::AudioWindowsT> for AudioWindows {
     fn from(value: opk::AudioWindowsT) -> Self {
         Self {
@@ -894,7 +890,6 @@ impl From<opk::GazeMeasurementsT> for GazeMeasurements {
     }
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 /// Estimated pitch for an audio window.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -910,7 +905,6 @@ pub struct PitchEstimate {
     pub discontinuity: bool,
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 impl From<opk::PitchEstimateT> for PitchEstimate {
     fn from(value: opk::PitchEstimateT) -> Self {
         Self {
@@ -927,7 +921,6 @@ impl From<opk::PitchEstimateT> for PitchEstimate {
     }
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 /// One pitch-estimates payload.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -938,7 +931,6 @@ pub struct PitchEstimates {
     pub estimates: Option<Vec<PitchEstimate>>,
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 impl From<opk::PitchEstimatesT> for PitchEstimates {
     fn from(value: opk::PitchEstimatesT) -> Self {
         Self {

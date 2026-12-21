@@ -6,10 +6,7 @@
 
 mod client;
 mod model_result;
-#[cfg(not(feature = "opk-sdk-v1"))]
-mod model_result_types_v0;
-#[cfg(feature = "opk-sdk-v1")]
-mod model_result_types_v1;
+mod model_result_types;
 /// Debug output configuration.
 pub mod output;
 /// Perception result payload decoding.
@@ -52,9 +49,9 @@ pub(crate) mod perception {
 mod client_tests;
 #[cfg(test)]
 mod mock_perception_service;
-#[cfg(all(test, feature = "opk-sdk-v1"))]
-mod result_sdk_v1_tests;
-#[cfg(all(test, not(feature = "opk-sdk-v1")))]
+#[cfg(test)]
+mod result_box_tests;
+#[cfg(test)]
 mod result_tests;
 #[cfg(test)]
 mod session_tests;

@@ -16,7 +16,7 @@ name = "cairn"
 path = "src/lib.rs"
 
 [features]
-opk-sdk-v1 = ["cairn-perception/opk-sdk-v1"]
+perception-results = ["cairn-perception/perception-results"]
 
 [dependencies]
 cairn-media = { workspace = true }

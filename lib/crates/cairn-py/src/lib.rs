@@ -8,10 +8,7 @@ mod media;
 mod notifications;
 mod perception;
 mod perception_result;
-#[cfg(not(feature = "opk-sdk-v1"))]
-mod perception_result_model_types_v0;
-#[cfg(feature = "opk-sdk-v1")]
-mod perception_result_model_types_v1;
+mod perception_result_model_types;
 mod perception_result_models;
 #[cfg(feature = "perception-results")]
 mod perception_sample;

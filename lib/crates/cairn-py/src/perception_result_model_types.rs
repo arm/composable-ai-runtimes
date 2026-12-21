@@ -1079,7 +1079,6 @@ impl From<model::PerformanceMeasurements> for PyPerformanceMeasurements {
     }
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 /// Source identity, sample range, and timestamps for one audio window.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -1103,7 +1102,6 @@ pub(super) struct PyAudioWindow {
     discontinuity: bool,
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 impl From<model::AudioWindow> for PyAudioWindow {
     fn from(value: model::AudioWindow) -> Self {
         Self {
@@ -1121,7 +1119,6 @@ impl From<model::AudioWindow> for PyAudioWindow {
     }
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 /// One audio-windows payload.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -1139,7 +1136,6 @@ pub(super) struct PyAudioWindows {
     windows: Option<Vec<PyAudioWindow>>,
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 impl From<model::AudioWindows> for PyAudioWindows {
     fn from(value: model::AudioWindows) -> Self {
         Self {
@@ -1317,7 +1313,6 @@ impl From<model::GazeMeasurements> for PyGazeMeasurements {
     }
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 /// Estimated pitch for one audio window.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -1340,7 +1335,6 @@ pub(super) struct PyPitchEstimate {
     discontinuity: bool,
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 impl From<model::PitchEstimate> for PyPitchEstimate {
     fn from(value: model::PitchEstimate) -> Self {
         Self {
@@ -1357,7 +1351,6 @@ impl From<model::PitchEstimate> for PyPitchEstimate {
     }
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 /// One pitch-estimates payload.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -1375,7 +1368,6 @@ pub(super) struct PyPitchEstimates {
     estimates: Option<Vec<PyPitchEstimate>>,
 }
 
-#[cfg(feature = "opk-sdk-v1-2")]
 impl From<model::PitchEstimates> for PyPitchEstimates {
     fn from(value: model::PitchEstimates) -> Self {
         Self {

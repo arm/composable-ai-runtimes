@@ -18,14 +18,14 @@ name = "generate_perception_proto"
 path = "bin/generate_perception_proto.rs"
 
 [features]
-opk-sdk-v1 = ["dep:open_perception_kit_v1"]
+perception-results = ["dep:iceoryx2"]
 
 [dependencies]
 tonic-health = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
 cairn-media = { workspace = true }
 open_perception_kit = { workspace = true }
-open_perception_kit_v1 = { workspace = true, optional = true }
+iceoryx2 = { workspace = true, optional = true }
 flatbuffers = { workspace = true }
 prost = { workspace = true }
 tonic = { workspace = true }
@@ -34,6 +34,3 @@ tonic-prost = { workspace = true }
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync"] }
 tonic-prost-build = { workspace = true }
-
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("opk-sdk-v1-2", "perception-results"))'] }

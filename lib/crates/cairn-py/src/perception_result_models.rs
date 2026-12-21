@@ -6,34 +6,17 @@ use pyo3::types::{PyModule, PyModuleMethods};
 use pyo3::{Bound, PyResult, pyclass};
 use pyo3_stub_gen::derive::gen_stub_pyclass;
 
-#[cfg(not(feature = "opk-sdk-v1"))]
-use crate::perception_result_model_types_v0 as types;
-#[cfg(feature = "opk-sdk-v1")]
-use crate::perception_result_model_types_v1 as types;
-#[cfg(not(feature = "opk-sdk-v1"))]
-use pyo3::types::PyBytes;
-#[cfg(not(feature = "opk-sdk-v1"))]
-use pyo3::{Py, Python, pymethods};
-#[cfg(not(feature = "opk-sdk-v1"))]
-use pyo3_stub_gen::derive::gen_stub_pymethods;
+use crate::perception_result_model_types as types;
 
-pub(super) use types::PyClassifications;
-#[cfg(feature = "opk-sdk-v1")]
 use types::{
-    PyAudioFrameContext, PyBitmapData, PyInstanceSegmentationMask, PyObjectEmbedding,
-    PyObjectTrack, PyPoint2d, PySegmentationMask, PySemanticSegmentationMask, PyTrackTrace,
-    PyTurnDetection, PyVideoFrameContext, PyVoiceActivityDetection,
+    PyAudioFrameContext, PyBitmapData, PyBoundingBox, PyBoxDetection, PyClassification,
+    PyClassificationCandidate, PyInstanceSegmentationMask, PyLayerInfo, PyObjectEmbedding,
+    PyObjectTrack, PyPersonPresence, PyPoint2d, PySegmentationMask, PySemanticSegmentationMask,
+    PyTrackTrace, PyTurnDetection, PyVideoFrameContext, PyVoiceActivityDetection,
 };
-#[cfg(feature = "opk-sdk-v1-2")]
-pub(super) use types::{PyAudioWindows, PyPitchEstimates};
-use types::{
-    PyBoundingBox, PyBoxDetection, PyClassification, PyClassificationCandidate, PyLayerInfo,
-    PyPersonPresence,
-};
-#[cfg(feature = "opk-sdk-v1")]
 pub(super) use types::{
-    PyCameraContacts, PyGazeMeasurements, PyObjectTracks, PyPerformanceMeasurements,
-    PyPersonPresences,
+    PyAudioWindows, PyCameraContacts, PyClassifications, PyGazeMeasurements, PyObjectTracks,
+    PyPerformanceMeasurements, PyPersonPresences, PyPitchEstimates,
 };
 
 /// Metadata shared by result objects.
@@ -100,104 +83,6 @@ impl From<model::ProducerInfo> for PyProducerInfo {
     }
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Two-dimensional point.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "Point2d"
-)]
-#[derive(Clone)]
-pub(super) struct PyPoint2d {
-    /// Horizontal coordinate.
-    x: f32,
-    /// Vertical coordinate.
-    y: f32,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::Point2d> for PyPoint2d {
-    fn from(value: model::Point2d) -> Self {
-        let model::Point2d { x, y } = value;
-
-        Self { x, y }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Bitmap carried by a segmentation result.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "BitmapData"
-)]
-#[derive(Clone)]
-pub(super) struct PyBitmapData {
-    /// Width.
-    width: u32,
-    /// Height.
-    height: u32,
-    /// Element type used to encode the pixel data.
-    value_type: Option<String>,
-    /// Raw bitmap bytes.
-    pixels: Option<Vec<u8>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::BitmapData> for PyBitmapData {
-    fn from(value: model::BitmapData) -> Self {
-        let model::BitmapData {
-            width,
-            height,
-            value_type,
-            pixels,
-        } = value;
-
-        Self {
-            width,
-            height,
-            value_type,
-            pixels,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-#[gen_stub_pymethods]
-#[pymethods]
-impl PyBitmapData {
-    /// Bitmap width in pixels.
-    #[getter]
-    fn width(&self) -> u32 {
-        self.width
-    }
-
-    /// Bitmap height in pixels.
-    #[getter]
-    fn height(&self) -> u32 {
-        self.height
-    }
-
-    /// Element type used to encode the pixel data.
-    #[getter]
-    fn value_type(&self) -> Option<&str> {
-        self.value_type.as_deref()
-    }
-
-    /// Raw bitmap bytes.
-    #[getter]
-    fn pixels(&self, py: Python<'_>) -> Option<Py<PyBytes>> {
-        self.pixels
-            .as_deref()
-            .map(|pixels| PyBytes::new(py, pixels).unbind())
-    }
-}
-
 /// One object-detector payload.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -233,124 +118,6 @@ impl From<model::BoxDetections> for PyBoxDetections {
             schema_minor,
             layer: layer.map(Into::into),
             detections: detections.map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Video geometry associated with an input frame.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "VideoFrameContext"
-)]
-#[derive(Clone)]
-pub(super) struct PyVideoFrameContext {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Original frame width in pixels.
-    original_width: u64,
-    /// Original frame height in pixels.
-    original_height: u64,
-    /// Pixels cropped from the left edge of the source frame.
-    source_crop_left: u64,
-    /// Pixels cropped from the right edge of the source frame.
-    source_crop_right: u64,
-    /// Pixels cropped from the top edge of the source frame.
-    source_crop_top: u64,
-    /// Pixels cropped from the bottom edge of the source frame.
-    source_crop_bottom: u64,
-    /// Pixels added at the left edge during letterboxing.
-    letterbox_left: u64,
-    /// Pixels added at the right edge during letterboxing.
-    letterbox_right: u64,
-    /// Pixels added at the top edge during letterboxing.
-    letterbox_top: u64,
-    /// Pixels added at the bottom edge during letterboxing.
-    letterbox_bottom: u64,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::VideoFrameContext> for PyVideoFrameContext {
-    fn from(value: model::VideoFrameContext) -> Self {
-        let model::VideoFrameContext {
-            object,
-            original_width,
-            original_height,
-            source_crop_left,
-            source_crop_right,
-            source_crop_top,
-            source_crop_bottom,
-            letterbox_left,
-            letterbox_right,
-            letterbox_top,
-            letterbox_bottom,
-        } = value;
-
-        Self {
-            object: object.map(Into::into),
-            original_width,
-            original_height,
-            source_crop_left,
-            source_crop_right,
-            source_crop_top,
-            source_crop_bottom,
-            letterbox_left,
-            letterbox_right,
-            letterbox_top,
-            letterbox_bottom,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Audio geometry associated with an input frame.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "AudioFrameContext"
-)]
-#[derive(Clone)]
-pub(super) struct PyAudioFrameContext {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Original audio channel count.
-    original_channels: u64,
-    /// Original audio sampling frequency.
-    original_frequency: u64,
-    /// Original audio sample count.
-    original_sample_count: u64,
-    /// Samples removed from the start of the audio.
-    cut_left_sample_count: u64,
-    /// Samples removed from the end of the audio.
-    cut_right_sample_count: u64,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::AudioFrameContext> for PyAudioFrameContext {
-    fn from(value: model::AudioFrameContext) -> Self {
-        let model::AudioFrameContext {
-            object,
-            original_channels,
-            original_frequency,
-            original_sample_count,
-            cut_left_sample_count,
-            cut_right_sample_count,
-        } = value;
-
-        Self {
-            object: object.map(Into::into),
-            original_channels,
-            original_frequency,
-            original_sample_count,
-            cut_left_sample_count,
-            cut_right_sample_count,
         }
     }
 }
@@ -398,36 +165,6 @@ impl From<model::FrameContext> for PyFrameContext {
     }
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Embedding vector associated with one object.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "ObjectEmbedding"
-)]
-#[derive(Clone)]
-pub(super) struct PyObjectEmbedding {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Embedding vector values.
-    values: Option<Vec<f32>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::ObjectEmbedding> for PyObjectEmbedding {
-    fn from(value: model::ObjectEmbedding) -> Self {
-        let model::ObjectEmbedding { object, values } = value;
-
-        Self {
-            object: object.map(Into::into),
-            values,
-        }
-    }
-}
-
 /// One object-embeddings payload.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -463,257 +200,6 @@ impl From<model::ObjectEmbeddings> for PyObjectEmbeddings {
             schema_minor,
             layer: layer.map(Into::into),
             embeddings: embeddings.map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One tracked object.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "ObjectTrack"
-)]
-#[derive(Clone)]
-pub(super) struct PyObjectTrack {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Identifier of the tracking source.
-    source_id: u64,
-    /// Tracked-object identifier.
-    track_id: u64,
-    /// Bounding box for the object.
-    bounding_box: Option<PyBoundingBox>,
-    /// Confidence score.
-    confidence: f32,
-    /// Numeric class identifier.
-    class_id: i32,
-    /// Human-readable class label.
-    text: Option<String>,
-    /// Optional tracker diagnostic.
-    diagnostic: Option<String>,
-    /// Whether the track is based only on prediction.
-    predicted_only: bool,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::ObjectTrack> for PyObjectTrack {
-    fn from(value: model::ObjectTrack) -> Self {
-        let model::ObjectTrack {
-            object,
-            source_id,
-            track_id,
-            bounding_box,
-            confidence,
-            class_id,
-            text,
-            diagnostic,
-            predicted_only,
-        } = value;
-
-        Self {
-            object: object.map(Into::into),
-            source_id,
-            track_id,
-            bounding_box: bounding_box.map(Into::into),
-            confidence,
-            class_id,
-            text,
-            diagnostic,
-            predicted_only,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One object-tracks payload.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "ObjectTracks"
-)]
-#[derive(Clone)]
-pub(super) struct PyObjectTracks {
-    /// Payload schema major version.
-    schema_major: u16,
-    /// Payload schema minor version.
-    schema_minor: u16,
-    /// Metadata for the layer that produced the payload.
-    layer: Option<PyLayerInfo>,
-    /// Tracked objects.
-    tracks: Option<Vec<PyObjectTrack>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::ObjectTracks> for PyObjectTracks {
-    fn from(value: model::ObjectTracks) -> Self {
-        let model::ObjectTracks {
-            schema_major,
-            schema_minor,
-            layer,
-            tracks,
-        } = value;
-
-        Self {
-            schema_major,
-            schema_minor,
-            layer: layer.map(Into::into),
-            tracks: tracks.map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One performance-overlay payload.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "PerformanceOverlay"
-)]
-#[derive(Clone)]
-pub(super) struct PyPerformanceOverlay {
-    /// Payload schema major version.
-    schema_major: u16,
-    /// Payload schema minor version.
-    schema_minor: u16,
-    /// Performance overlay text lines.
-    lines: Option<Vec<String>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::PerformanceOverlay> for PyPerformanceOverlay {
-    fn from(value: model::PerformanceOverlay) -> Self {
-        let model::PerformanceOverlay {
-            schema_major,
-            schema_minor,
-            lines,
-        } = value;
-
-        Self {
-            schema_major,
-            schema_minor,
-            lines,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One estimated object pose.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "PoseEstimation"
-)]
-#[derive(Clone)]
-pub(super) struct PyPoseEstimation {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Confidence score.
-    confidence: f32,
-    /// Estimated yaw angle.
-    yaw: f32,
-    /// Estimated pitch angle.
-    pitch: f32,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::PoseEstimation> for PyPoseEstimation {
-    fn from(value: model::PoseEstimation) -> Self {
-        let model::PoseEstimation {
-            object,
-            confidence,
-            yaw,
-            pitch,
-        } = value;
-
-        Self {
-            object: object.map(Into::into),
-            confidence,
-            yaw,
-            pitch,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One pose-estimations payload.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "PoseEstimations"
-)]
-#[derive(Clone)]
-pub(super) struct PyPoseEstimations {
-    /// Payload schema major version.
-    schema_major: u16,
-    /// Payload schema minor version.
-    schema_minor: u16,
-    /// Metadata for the layer that produced the payload.
-    layer: Option<PyLayerInfo>,
-    /// Estimated object poses.
-    poses: Option<Vec<PyPoseEstimation>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::PoseEstimations> for PyPoseEstimations {
-    fn from(value: model::PoseEstimations) -> Self {
-        let model::PoseEstimations {
-            schema_major,
-            schema_minor,
-            layer,
-            poses,
-        } = value;
-
-        Self {
-            schema_major,
-            schema_minor,
-            layer: layer.map(Into::into),
-            poses: poses.map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One object segmentation mask.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "SegmentationMask"
-)]
-#[derive(Clone)]
-pub(super) struct PySegmentationMask {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Segmentation bitmap.
-    bitmap: Option<PyBitmapData>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::SegmentationMask> for PySegmentationMask {
-    fn from(value: model::SegmentationMask) -> Self {
-        let model::SegmentationMask { object, bitmap } = value;
-
-        Self {
-            object: object.map(Into::into),
-            bitmap: bitmap.map(Into::into),
         }
     }
 }
@@ -757,43 +243,6 @@ impl From<model::SegmentationMasks> for PySegmentationMasks {
     }
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One tracked object's path.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "TrackTrace"
-)]
-#[derive(Clone)]
-pub(super) struct PyTrackTrace {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Tracked-object identifier.
-    track_id: u64,
-    /// Points in the tracked path.
-    points: Option<Vec<PyPoint2d>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::TrackTrace> for PyTrackTrace {
-    fn from(value: model::TrackTrace) -> Self {
-        let model::TrackTrace {
-            object,
-            track_id,
-            points,
-        } = value;
-
-        Self {
-            object: object.map(Into::into),
-            track_id,
-            points: points.map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
 /// One track-traces payload.
 #[gen_stub_pyclass]
 #[pyclass(
@@ -829,163 +278,6 @@ impl From<model::TrackTraces> for PyTrackTraces {
             schema_minor,
             layer: layer.map(Into::into),
             traces: traces.map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One semantic segmentation mask.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "SemanticSegmentationMask"
-)]
-#[derive(Clone)]
-pub(super) struct PySemanticSegmentationMask {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Segmentation bitmap.
-    bitmap: Option<PyBitmapData>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::SemanticSegmentationMask> for PySemanticSegmentationMask {
-    fn from(value: model::SemanticSegmentationMask) -> Self {
-        Self {
-            object: value.object.map(Into::into),
-            bitmap: value.bitmap.map(Into::into),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One instance segmentation mask.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "InstanceSegmentationMask"
-)]
-#[derive(Clone)]
-pub(super) struct PyInstanceSegmentationMask {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Segmentation bitmap.
-    bitmap: Option<PyBitmapData>,
-    /// Detected class identifier.
-    class_id: i32,
-    /// Confidence score.
-    confidence: f32,
-    /// Bounding box of the instance.
-    bounding_box: Option<PyBoundingBox>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::InstanceSegmentationMask> for PyInstanceSegmentationMask {
-    fn from(value: model::InstanceSegmentationMask) -> Self {
-        Self {
-            object: value.object.map(Into::into),
-            bitmap: value.bitmap.map(Into::into),
-            class_id: value.class_id,
-            confidence: value.confidence,
-            bounding_box: value.bounding_box.map(Into::into),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One speech inference window.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "VoiceActivityDetection"
-)]
-#[derive(Clone)]
-pub(super) struct PyVoiceActivityDetection {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Model probability.
-    speech_probability: f32,
-    /// Speech state after hysteresis and attack/release filtering.
-    speech_active: bool,
-    /// First mono 16 kHz sample since the latest reset.
-    window_start_sample: u64,
-    /// Exclusive end sample since the latest reset.
-    window_end_sample: u64,
-    /// Source media timestamp; zero is valid and None means unknown.
-    window_start_timestamp_ns: Option<u64>,
-    /// Exclusive end media timestamp; None means unknown.
-    window_end_timestamp_ns: Option<u64>,
-    /// First assessment after initialization or a stream discontinuity.
-    discontinuity: bool,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::VoiceActivityDetection> for PyVoiceActivityDetection {
-    fn from(value: model::VoiceActivityDetection) -> Self {
-        Self {
-            object: value.object.map(Into::into),
-            speech_probability: value.speech_probability,
-            speech_active: value.speech_active,
-            window_start_sample: value.window_start_sample,
-            window_end_sample: value.window_end_sample,
-            window_start_timestamp_ns: value.window_start_timestamp_ns,
-            window_end_timestamp_ns: value.window_end_timestamp_ns,
-            discontinuity: value.discontinuity,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One model turn assessment, not a conversation-controller decision.
-#[gen_stub_pyclass]
-#[pyclass(
-    frozen,
-    get_all,
-    skip_from_py_object,
-    module = "cairn.perception",
-    name = "TurnDetection"
-)]
-#[derive(Clone)]
-pub(super) struct PyTurnDetection {
-    /// Metadata for the associated object.
-    object: Option<PyObjectMetadata>,
-    /// Model probability.
-    turn_probability: f32,
-    /// Whether the configured model threshold was met.
-    turn_complete: bool,
-    /// First mono 16 kHz sample since the latest reset.
-    window_start_sample: u64,
-    /// Exclusive end sample since the latest reset.
-    window_end_sample: u64,
-    /// Source media timestamp; zero is valid and None means unknown.
-    window_start_timestamp_ns: Option<u64>,
-    /// Exclusive end media timestamp; None means unknown.
-    window_end_timestamp_ns: Option<u64>,
-    /// First assessment after initialization or a stream discontinuity.
-    discontinuity: bool,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<model::TurnDetection> for PyTurnDetection {
-    fn from(value: model::TurnDetection) -> Self {
-        Self {
-            object: value.object.map(Into::into),
-            turn_probability: value.turn_probability,
-            turn_complete: value.turn_complete,
-            window_start_sample: value.window_start_sample,
-            window_end_sample: value.window_end_sample,
-            window_start_timestamp_ns: value.window_start_timestamp_ns,
-            window_end_timestamp_ns: value.window_end_timestamp_ns,
-            discontinuity: value.discontinuity,
         }
     }
 }
@@ -1130,40 +422,34 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyObjectMetadata>()?;
     module.add_class::<PyProducerInfo>()?;
     module.add_class::<PyLayerInfo>()?;
-    #[cfg(feature = "opk-sdk-v1")]
-    {
-        module.add_class::<types::PyImageSpace>()?;
-        module.add_class::<types::PyCoordinateUnits>()?;
-        module.add_class::<types::PyPersonPresenceResult>()?;
-        module.add_class::<PyPersonPresences>()?;
-        module.add_class::<types::PyClassificationKind>()?;
-        module.add_class::<types::PyBitmapEncoding>()?;
-        module.add_class::<types::PyEmbeddingMetric>()?;
-        module.add_class::<types::PyOpacityMeaning>()?;
-        module.add_class::<types::PyTrackAssociationKind>()?;
-        module.add_class::<types::PyTrackObservationState>()?;
-        module.add_class::<types::PyTrackingTimeSource>()?;
-        module.add_class::<types::PyEmbeddingSpace>()?;
-        module.add_class::<types::PyTrackIdentity>()?;
-        module.add_class::<types::PyTrackAssociation>()?;
-        module.add_class::<types::PyTrackingSample>()?;
-        module.add_class::<types::PyFrameRate>()?;
-        module.add_class::<types::PyScopeTiming>()?;
-        module.add_class::<PyPerformanceMeasurements>()?;
-        module.add_class::<types::PyCameraContactResult>()?;
-        module.add_class::<types::PyCameraContact>()?;
-        module.add_class::<PyCameraContacts>()?;
-        module.add_class::<types::PyGazeAngles>()?;
-        module.add_class::<types::PyGazeMeasurement>()?;
-        module.add_class::<PyGazeMeasurements>()?;
-    }
-    #[cfg(feature = "opk-sdk-v1-2")]
-    {
-        module.add_class::<types::PyAudioWindow>()?;
-        module.add_class::<PyAudioWindows>()?;
-        module.add_class::<types::PyPitchEstimate>()?;
-        module.add_class::<PyPitchEstimates>()?;
-    }
+    module.add_class::<types::PyImageSpace>()?;
+    module.add_class::<types::PyCoordinateUnits>()?;
+    module.add_class::<types::PyPersonPresenceResult>()?;
+    module.add_class::<PyPersonPresences>()?;
+    module.add_class::<types::PyClassificationKind>()?;
+    module.add_class::<types::PyBitmapEncoding>()?;
+    module.add_class::<types::PyEmbeddingMetric>()?;
+    module.add_class::<types::PyOpacityMeaning>()?;
+    module.add_class::<types::PyTrackAssociationKind>()?;
+    module.add_class::<types::PyTrackObservationState>()?;
+    module.add_class::<types::PyTrackingTimeSource>()?;
+    module.add_class::<types::PyEmbeddingSpace>()?;
+    module.add_class::<types::PyTrackIdentity>()?;
+    module.add_class::<types::PyTrackAssociation>()?;
+    module.add_class::<types::PyTrackingSample>()?;
+    module.add_class::<types::PyFrameRate>()?;
+    module.add_class::<types::PyScopeTiming>()?;
+    module.add_class::<PyPerformanceMeasurements>()?;
+    module.add_class::<types::PyCameraContactResult>()?;
+    module.add_class::<types::PyCameraContact>()?;
+    module.add_class::<PyCameraContacts>()?;
+    module.add_class::<types::PyGazeAngles>()?;
+    module.add_class::<types::PyGazeMeasurement>()?;
+    module.add_class::<PyGazeMeasurements>()?;
+    module.add_class::<types::PyAudioWindow>()?;
+    module.add_class::<PyAudioWindows>()?;
+    module.add_class::<types::PyPitchEstimate>()?;
+    module.add_class::<PyPitchEstimates>()?;
     module.add_class::<PyBoundingBox>()?;
     module.add_class::<PyPoint2d>()?;
     module.add_class::<PyBitmapData>()?;
@@ -1180,12 +466,6 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyObjectEmbeddings>()?;
     module.add_class::<PyObjectTrack>()?;
     module.add_class::<PyObjectTracks>()?;
-    #[cfg(not(feature = "opk-sdk-v1"))]
-    {
-        module.add_class::<PyPerformanceOverlay>()?;
-        module.add_class::<PyPoseEstimation>()?;
-        module.add_class::<PyPoseEstimations>()?;
-    }
     module.add_class::<PySegmentationMask>()?;
     module.add_class::<PySegmentationMasks>()?;
     module.add_class::<PyTrackTrace>()?;

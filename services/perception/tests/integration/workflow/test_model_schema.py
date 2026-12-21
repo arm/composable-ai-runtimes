@@ -17,7 +17,7 @@ from tests.helpers import create_model
 
 pytestmark = pytest.mark.integration
 
-OPK_SCHEMA_PATH = Path("/opt/opk/share/opk/schemas/json/v1")
+OPK_SCHEMA_PATH = Path("/opt/opk/share/opk/schemas/json/v2")
 
 
 @pytest.fixture

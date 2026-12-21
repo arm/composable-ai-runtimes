@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-use open_perception_kit_v1::Envelope;
-use open_perception_kit_v1::fb::open_perception_kit::metadata as opk;
+use open_perception_kit::Envelope;
+use open_perception_kit::fb::open_perception_kit::metadata as opk;
 
 use super::{PerceptionPayload, PerceptionResult, PerceptionResultError};
 use crate::result::{BoundingBox, BoxDetection, BoxDetections, CoordinateUnits};
 
 #[test]
 fn decode_accepts_exact_and_same_major_sdk_versions() {
-    let expected = open_perception_kit_v1::OPEN_PERCEPTION_KIT_VERSION.as_bytes();
+    let expected = open_perception_kit::OPEN_PERCEPTION_KIT_VERSION.as_bytes();
     for version in ["1.0.0", "1.1.0", "1.0.1"] {
         let packet = packet_with_replaced_bytes(expected, version.as_bytes());
 
@@ -21,7 +21,7 @@ fn decode_accepts_exact_and_same_major_sdk_versions() {
 
 #[test]
 fn decode_rejects_sdk_v1_name_mismatch() {
-    let sdk_name = open_perception_kit_v1::OPEN_PERCEPTION_KIT_NAME.as_bytes();
+    let sdk_name = open_perception_kit::OPEN_PERCEPTION_KIT_NAME.as_bytes();
     let packet = packet_with_replaced_bytes(sdk_name, b"open_perception_kix");
 
     let result = PerceptionResult::decode(&packet);
@@ -34,7 +34,7 @@ fn decode_rejects_sdk_v1_name_mismatch() {
 
 #[test]
 fn decode_rejects_sdk_v1_version_mismatch() {
-    let sdk_version = open_perception_kit_v1::OPEN_PERCEPTION_KIT_VERSION.as_bytes();
+    let sdk_version = open_perception_kit::OPEN_PERCEPTION_KIT_VERSION.as_bytes();
     let packet = packet_with_replaced_bytes(sdk_version, b"2.0.0");
 
     let result = PerceptionResult::decode(&packet);
@@ -90,6 +90,7 @@ fn decode_preserves_box_metadata_and_geometry() {
     let mut detection = opk::BoxDetectionT::default();
     detection.object = Some(Box::new(object));
     detection.box_ = Some(Box::new(bounding_box));
+    detection.class_id = Some(3);
     detection.confidence = 0.875;
     detection.text = Some("car".into());
     let mut payload = opk::BoxDetectionsT::default();
@@ -107,6 +108,7 @@ fn decode_preserves_box_metadata_and_geometry() {
         (object.id, object.parent_id, object.creation_timestamp_ns),
         (7, 3, 42)
     );
+    assert_eq!(detection.class_id, Some(3));
     assert_eq!(detection.confidence, 0.875);
     assert_eq!(detection.text.as_deref(), Some("car"));
     let bounding_box = detection.bounding_box.unwrap();
@@ -167,26 +169,6 @@ fn bounding_box_mapping_preserves_coordinate_units() {
 
         assert_eq!(mapped.units, expected);
     }
-}
-
-#[test]
-fn decode_rejects_unsupported_box_schema_major() {
-    let mut payload = opk::BoxDetectionsT::default();
-    payload.schema_major = 2;
-    let mut envelope = Envelope::new();
-    envelope.add(payload);
-    let packet = envelope.serialize();
-
-    let error = PerceptionResult::decode(&packet).unwrap_err();
-
-    assert!(matches!(
-        &error,
-        PerceptionResultError::UnsupportedPayloadSchemaVersion {
-            schema_major: 2,
-            ..
-        }
-    ));
-    assert_eq!(error.packet(), packet);
 }
 
 #[test]

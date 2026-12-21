@@ -73,11 +73,10 @@ wheels = [
 
 [[package]]
 name = "flatbuffers"
-version = "25.9.23"
+version = "25.12.19"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/9d/1f/3ee70b0a55137442038f2a33469cc5fddd7e0ad2abf83d7497c18a2b6923/flatbuffers-25.9.23.tar.gz", hash = "sha256:676f9fa62750bb50cf531b42a0a2a118ad8f7f797a511eda12881c016f093b12", size = 22067, upload-time = "2025-09-24T05:25:30.106Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ee/1b/00a78aa2e8fbd63f9af08c9c19e6deb3d5d66b4dda677a0f61654680ee89/flatbuffers-25.9.23-py2.py3-none-any.whl", hash = "sha256:255538574d6cb6d0a79a17ec8bc0d30985913b87513a01cce8bcdb6b4c44d0e2", size = 30869, upload-time = "2025-09-24T05:25:28.912Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl", hash = "sha256:7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4", size = 26661, upload-time = "2025-12-19T23:16:13.622Z" },
 ]
 
 [[package]]
@@ -112,6 +111,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/cd/84/5db47abe1b8b946e8edcfcf7fb2116c7a4ab839e23126680a984c88eb424/grpcio_health_checking-1.83.0.tar.gz", hash = "sha256:ad6bc4d5a1103ad704d25ccd82def300dfa27996b185cab3e4cceeef2c6867d4", size = 17061, upload-time = "2026-07-23T15:24:23.019Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c6/9c/8922f2a529bf49361b4f70d6d07adfadc07d1a93eb5ee07f6f66a54445e8/grpcio_health_checking-1.83.0-py3-none-any.whl", hash = "sha256:7d8b47a5bfbc699d4aee0fc7a27f5d0265eb23a6a64db5ac2d8b749a0f8a9911", size = 19085, upload-time = "2026-07-23T15:24:07.792Z" },
+]
+
+[[package]]
+name = "iceoryx2"
+version = "0.10.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "flatbuffers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ac/80/aa0be1435ff11c7149eb184269081db832700c9d81abda5ea58f1d4c6b05/iceoryx2-0.10.1.tar.gz", hash = "sha256:43aa0901dc7d774334062788d7dd64b117b1119576ed2b483f1d186421d2934c", size = 963420, upload-time = "2026-11-20T20:54:20.308Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/08/67/963e8b75c622258ab3505cc6f6bc8ef3f246d3d5315476f3f8def5314d20/iceoryx2-0.10.1-cp38-abi3-macosx_11_0_arm64.whl", hash = "sha256:f816580f830ebcc36fef1eab7136759063f2a22ee1776f989006c00f7cc9cde6", size = 1344808, upload-time = "2026-11-20T20:54:15.425Z" },
+    { url = "https://files.pythonhosted.org/packages/f2/0e/8a9d0b72fa7a49db9162cb106acabdbb930eff58962d692a02768b8d4f78/iceoryx2-0.10.1-cp38-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:740c0afb8ec40063bef3c8c8add27e692706b56a51cba8abd94812e594bdcb28", size = 1586585, upload-time = "2026-11-20T20:54:17.04Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/31/1ab2a4d64fe3b26b29bc99e09ed2b905220baf3a84525af5b9a3035a7a63/iceoryx2-0.10.1-cp38-abi3-win_amd64.whl", hash = "sha256:9eee14c5008ed522e375f5e2ed015ead5adb8461144aec2f5c1d894ddcab6ff8", size = 1448271, upload-time = "2026-11-20T20:54:18.812Z" },
 ]
 
 [[package]]
@@ -206,12 +219,12 @@ wheels = [
 
 [[package]]
 name = "open-perception-kit"
-version = "0.1.1"
-source = { url = "https://github.com/arm/open-perception-kit/archive/917caf6dda1dc476a89e7f563c4c1576c6e3b0ec.tar.gz", subdirectory = "generated/open_perception_kit/python" }
+version = "1.2.0"
+source = { url = "https://github.com/arm/open-perception-kit/archive/ff9fed40dd80dcbf962058b2469f2cf9120fba11.tar.gz", subdirectory = "generated/open_perception_kit/python" }
 dependencies = [
     { name = "flatbuffers" },
 ]
-sdist = { hash = "sha256:5493991b2e92e4a793f8be90761997a93d3347a590e2a2749dffa27f1ee011fa" }
+sdist = { hash = "sha256:cc5770738561a099e30cecfd989502a9314cef8439e9a8bc8262f343503285f8" }
 
 [package.metadata]
 requires-dist = [
@@ -237,6 +250,7 @@ dependencies = [
     { name = "flatbuffers" },
     { name = "grpcio" },
     { name = "grpcio-health-checking" },
+    { name = "iceoryx2" },
     { name = "jsonschema" },
     { name = "loguru" },
     { name = "numpy" },
@@ -270,13 +284,14 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "flatbuffers", specifier = "==25.9.23" },
+    { name = "flatbuffers", specifier = "==25.12.19" },
     { name = "grpcio", specifier = "==1.84.1" },
     { name = "grpcio-health-checking", specifier = "==1.83.0" },
+    { name = "iceoryx2", specifier = "==0.10.1" },
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "loguru", specifier = "==0.7.3" },
     { name = "numpy", specifier = "==2.4.2" },
-    { name = "open-perception-kit", url = "https://github.com/arm/open-perception-kit/archive/917caf6dda1dc476a89e7f563c4c1576c6e3b0ec.tar.gz", subdirectory = "generated/open_perception_kit/python" },
+    { name = "open-perception-kit", url = "https://github.com/arm/open-perception-kit/archive/ff9fed40dd80dcbf962058b2469f2cf9120fba11.tar.gz", subdirectory = "generated/open_perception_kit/python" },
     { name = "protobuf", specifier = "==7.35.1" },
     { name = "pycairo", specifier = "==1.29.0" },
     { name = "pygobject", specifier = "==3.56.3" },

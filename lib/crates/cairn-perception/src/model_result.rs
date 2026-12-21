@@ -1,24 +1,14 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-use open_perception_kit::fb::open_perception_kit::metadata as opk;
-#[cfg(feature = "opk-sdk-v1")]
-use open_perception_kit_v1 as open_perception_kit;
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-pub use crate::model_result_types_v0::{
-    BoundingBox, BoxDetection, Classification, ClassificationCandidate, Classifications, LayerInfo,
-    PersonPresence,
-};
-
-#[cfg(feature = "opk-sdk-v1")]
-pub use crate::model_result_types_v1::{
+pub use crate::model_result_types::{
     AudioFrameContext, BitmapData, BoundingBox, BoxDetection, Classification,
     ClassificationCandidate, ClassificationKind, Classifications, CoordinateUnits, ImageSpace,
     InstanceSegmentationMask, LayerInfo, ObjectEmbedding, ObjectTrack, ObjectTracks,
     PersonPresence, PersonPresenceResult, PersonPresences, Point2d, SegmentationMask,
     SemanticSegmentationMask, TrackTrace, TurnDetection, VideoFrameContext, VoiceActivityDetection,
 };
+use open_perception_kit::fb::open_perception_kit::metadata as opk;
 
 /// Metadata shared by result objects.
 #[allow(missing_docs)]
@@ -58,48 +48,6 @@ impl From<opk::ProducerInfoT> for ProducerInfo {
     }
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Two-dimensional point.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct Point2d {
-    pub x: f32,
-    pub y: f32,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::Point2fT> for Point2d {
-    fn from(value: opk::Point2fT) -> Self {
-        Self {
-            x: value.x,
-            y: value.y,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Bitmap carried by a segmentation result.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct BitmapData {
-    pub width: u32,
-    pub height: u32,
-    pub value_type: Option<String>,
-    pub pixels: Option<Vec<u8>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::BitmapDataT> for BitmapData {
-    fn from(value: opk::BitmapDataT) -> Self {
-        Self {
-            width: value.width,
-            height: value.height,
-            value_type: value.value_type,
-            pixels: value.pixels,
-        }
-    }
-}
-
 impl From<opk::BoxDetectionT> for BoxDetection {
     fn from(value: opk::BoxDetectionT) -> Self {
         Self {
@@ -135,70 +83,6 @@ impl From<opk::BoxDetectionsT> for BoxDetections {
     }
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Video geometry associated with an input frame.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct VideoFrameContext {
-    pub object: Option<ObjectMetadata>,
-    pub original_width: u64,
-    pub original_height: u64,
-    pub source_crop_left: u64,
-    pub source_crop_right: u64,
-    pub source_crop_top: u64,
-    pub source_crop_bottom: u64,
-    pub letterbox_left: u64,
-    pub letterbox_right: u64,
-    pub letterbox_top: u64,
-    pub letterbox_bottom: u64,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::VideoFrameContextT> for VideoFrameContext {
-    fn from(value: opk::VideoFrameContextT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            original_width: value.original_width,
-            original_height: value.original_height,
-            source_crop_left: value.source_crop_left,
-            source_crop_right: value.source_crop_right,
-            source_crop_top: value.source_crop_top,
-            source_crop_bottom: value.source_crop_bottom,
-            letterbox_left: value.letterbox_left,
-            letterbox_right: value.letterbox_right,
-            letterbox_top: value.letterbox_top,
-            letterbox_bottom: value.letterbox_bottom,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Audio geometry associated with an input frame.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct AudioFrameContext {
-    pub object: Option<ObjectMetadata>,
-    pub original_channels: u64,
-    pub original_frequency: u64,
-    pub original_sample_count: u64,
-    pub cut_left_sample_count: u64,
-    pub cut_right_sample_count: u64,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::AudioFrameContextT> for AudioFrameContext {
-    fn from(value: opk::AudioFrameContextT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            original_channels: value.original_channels,
-            original_frequency: value.original_frequency,
-            original_sample_count: value.original_sample_count,
-            cut_left_sample_count: value.cut_left_sample_count,
-            cut_right_sample_count: value.cut_right_sample_count,
-        }
-    }
-}
-
 /// One frame-context payload.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -218,25 +102,6 @@ impl From<opk::FrameContextT> for FrameContext {
             layer: value.layer.map(|nested| (*nested).into()),
             video: value.video.map(|nested| (*nested).into()),
             audio: value.audio.map(|nested| (*nested).into()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// Embedding vector associated with one object.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct ObjectEmbedding {
-    pub object: Option<ObjectMetadata>,
-    pub values: Option<Vec<f32>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::ObjectEmbeddingT> for ObjectEmbedding {
-    fn from(value: opk::ObjectEmbeddingT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            values: value.values,
         }
     }
 }
@@ -264,152 +129,6 @@ impl From<opk::ObjectEmbeddingsT> for ObjectEmbeddings {
     }
 }
 
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One tracked object.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct ObjectTrack {
-    pub object: Option<ObjectMetadata>,
-    pub source_id: u64,
-    pub track_id: u64,
-    pub bounding_box: Option<BoundingBox>,
-    pub confidence: f32,
-    pub class_id: i32,
-    pub text: Option<String>,
-    pub diagnostic: Option<String>,
-    pub predicted_only: bool,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::ObjectTrackT> for ObjectTrack {
-    fn from(value: opk::ObjectTrackT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            source_id: value.source_id,
-            track_id: value.track_id,
-            bounding_box: value.box_.map(|nested| (*nested).into()),
-            confidence: value.confidence,
-            class_id: value.class_id,
-            text: value.text,
-            diagnostic: value.diagnostic,
-            predicted_only: value.predicted_only,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One object-tracks payload.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct ObjectTracks {
-    pub schema_major: u16,
-    pub schema_minor: u16,
-    pub layer: Option<LayerInfo>,
-    pub tracks: Option<Vec<ObjectTrack>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::ObjectTracksT> for ObjectTracks {
-    fn from(value: opk::ObjectTracksT) -> Self {
-        Self {
-            schema_major: value.schema_major,
-            schema_minor: value.schema_minor,
-            layer: value.layer.map(|nested| (*nested).into()),
-            tracks: value
-                .tracks
-                .map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One performance-overlay payload.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct PerformanceOverlay {
-    pub schema_major: u16,
-    pub schema_minor: u16,
-    pub lines: Option<Vec<String>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::PerformanceOverlayT> for PerformanceOverlay {
-    fn from(value: opk::PerformanceOverlayT) -> Self {
-        Self {
-            schema_major: value.schema_major,
-            schema_minor: value.schema_minor,
-            lines: value.lines,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One estimated object pose.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct PoseEstimation {
-    pub object: Option<ObjectMetadata>,
-    pub confidence: f32,
-    pub yaw: f32,
-    pub pitch: f32,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::PoseEstimationT> for PoseEstimation {
-    fn from(value: opk::PoseEstimationT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            confidence: value.confidence,
-            yaw: value.yaw,
-            pitch: value.pitch,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One pose-estimations payload.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct PoseEstimations {
-    pub schema_major: u16,
-    pub schema_minor: u16,
-    pub layer: Option<LayerInfo>,
-    pub poses: Option<Vec<PoseEstimation>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::PoseEstimationsT> for PoseEstimations {
-    fn from(value: opk::PoseEstimationsT) -> Self {
-        Self {
-            schema_major: value.schema_major,
-            schema_minor: value.schema_minor,
-            layer: value.layer.map(|nested| (*nested).into()),
-            poses: value
-                .poses
-                .map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One object segmentation mask.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct SegmentationMask {
-    pub object: Option<ObjectMetadata>,
-    pub bitmap: Option<BitmapData>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::SegmentationMaskT> for SegmentationMask {
-    fn from(value: opk::SegmentationMaskT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            bitmap: value.bitmap.map(|nested| (*nested).into()),
-        }
-    }
-}
-
 /// One segmentation-masks payload.
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -428,29 +147,6 @@ impl From<opk::SegmentationMasksT> for SegmentationMasks {
             layer: value.layer.map(|nested| (*nested).into()),
             masks: value
                 .masks
-                .map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One tracked object's path.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct TrackTrace {
-    pub object: Option<ObjectMetadata>,
-    pub track_id: u64,
-    pub points: Option<Vec<Point2d>>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::TrackTraceT> for TrackTrace {
-    fn from(value: opk::TrackTraceT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            track_id: value.track_id,
-            points: value
-                .points
                 .map(|nested| nested.into_iter().map(Into::into).collect()),
         }
     }
@@ -475,112 +171,6 @@ impl From<opk::TrackTracesT> for TrackTraces {
             traces: value
                 .traces
                 .map(|nested| nested.into_iter().map(Into::into).collect()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One semantic segmentation mask.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct SemanticSegmentationMask {
-    pub object: Option<ObjectMetadata>,
-    pub bitmap: Option<BitmapData>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::SemanticSegmentationMaskT> for SemanticSegmentationMask {
-    fn from(value: opk::SemanticSegmentationMaskT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            bitmap: value.bitmap.map(|nested| (*nested).into()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One instance segmentation mask.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct InstanceSegmentationMask {
-    pub object: Option<ObjectMetadata>,
-    pub bitmap: Option<BitmapData>,
-    pub class_id: i32,
-    pub confidence: f32,
-    pub bounding_box: Option<BoundingBox>,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::InstanceSegmentationMaskT> for InstanceSegmentationMask {
-    fn from(value: opk::InstanceSegmentationMaskT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            bitmap: value.bitmap.map(|nested| (*nested).into()),
-            class_id: value.class_id,
-            confidence: value.confidence,
-            bounding_box: value.box_.map(|nested| (*nested).into()),
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One speech inference window.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct VoiceActivityDetection {
-    pub object: Option<ObjectMetadata>,
-    pub speech_probability: f32,
-    pub speech_active: bool,
-    pub window_start_sample: u64,
-    pub window_end_sample: u64,
-    pub window_start_timestamp_ns: Option<u64>,
-    pub window_end_timestamp_ns: Option<u64>,
-    pub discontinuity: bool,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::VoiceActivityDetectionT> for VoiceActivityDetection {
-    fn from(value: opk::VoiceActivityDetectionT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            speech_probability: value.speech_probability,
-            speech_active: value.speech_active,
-            window_start_sample: value.window_start_sample,
-            window_end_sample: value.window_end_sample,
-            window_start_timestamp_ns: value.window_start_ts_ns,
-            window_end_timestamp_ns: value.window_end_ts_ns,
-            discontinuity: value.discontinuity,
-        }
-    }
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-/// One model turn assessment, not a conversation-controller decision.
-#[allow(missing_docs)]
-#[derive(Debug)]
-pub struct TurnDetection {
-    pub object: Option<ObjectMetadata>,
-    pub turn_probability: f32,
-    pub turn_complete: bool,
-    pub window_start_sample: u64,
-    pub window_end_sample: u64,
-    pub window_start_timestamp_ns: Option<u64>,
-    pub window_end_timestamp_ns: Option<u64>,
-    pub discontinuity: bool,
-}
-
-#[cfg(not(feature = "opk-sdk-v1"))]
-impl From<opk::TurnDetectionT> for TurnDetection {
-    fn from(value: opk::TurnDetectionT) -> Self {
-        Self {
-            object: value.object.map(|nested| (*nested).into()),
-            turn_probability: value.turn_probability,
-            turn_complete: value.turn_complete,
-            window_start_sample: value.window_start_sample,
-            window_end_sample: value.window_end_sample,
-            window_start_timestamp_ns: value.window_start_ts_ns,
-            window_end_timestamp_ns: value.window_end_ts_ns,
-            discontinuity: value.discontinuity,
         }
     }
 }

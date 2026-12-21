@@ -19,8 +19,8 @@ FROM ${RUST_IMAGE} AS iceoryx-python-toolchain
 FROM package-repositories AS opk-package-acquisition
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG OPK_PACKAGE_URL=https://artifacts.tools.arm.com/open-perception-kit/v0.1.3/opk-release-artifacts/opk-0.1.3-linux-aarch64.tar.gz
-ARG OPK_PACKAGE_SHA256=127fd0b16852459b0c42925baefe5c22c52ccd19f3f7a519d52abf1445b78837
+ARG OPK_PACKAGE_URL=https://artifacts.tools.arm.com/open-perception-kit/v0.1.5/opk-release-artifacts/opk-0.1.5-linux-aarch64.tar.gz
+ARG OPK_PACKAGE_SHA256=2c825e6568eae95c4536019f03f4409a6463b7ff3bb9b4ce994495ab3c992af0
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
@@ -140,9 +140,6 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends libclang-dev=1:19.0-63 \
   && rm -rf /var/lib/apt/lists/*
 
-ARG PERCEPTION_PYPROJECT=pyproject.toml
-ARG PERCEPTION_UV_LOCK=uv.lock
-
 ENV UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=0
 
@@ -154,10 +151,10 @@ COPY --from=uv /uv /usr/local/bin/uv
 # hadolint ignore=DL3022
 COPY --from=workspace pyproject.toml /workspace/pyproject.toml
 # hadolint ignore=DL3022
-COPY --from=workspace ${PERCEPTION_UV_LOCK} /workspace/uv.lock
+COPY --from=workspace uv.lock /workspace/uv.lock
 # hadolint ignore=DL3022
 COPY --from=workspace lib/pyproject.toml /workspace/lib/
-COPY ${PERCEPTION_PYPROJECT} /workspace/services/perception/pyproject.toml
+COPY pyproject.toml /workspace/services/perception/pyproject.toml
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 
 RUN --mount=type=cache,target=/root/.cache/uv \
@@ -230,7 +227,7 @@ HEALTHCHECK --interval=5s --timeout=6s --start-period=15s --retries=12 \
 
 USER perception-service
 
-ARG OPK_MODEL_SCHEMA_PATH=/opt/opk/share/opk/schemas/json/v1
+ARG OPK_MODEL_SCHEMA_PATH=/opt/opk/share/opk/schemas/json/v2
 ENV OPK_MODEL_SCHEMA_PATH=${OPK_MODEL_SCHEMA_PATH}
 CMD ["sh", "-c", "exec /app/.venv/bin/python -B -m perception_service --model-path /models --model-schema-path \"$OPK_MODEL_SCHEMA_PATH\""]
 

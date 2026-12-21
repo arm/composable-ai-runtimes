@@ -47,7 +47,7 @@ docker compose build perception-service
 ```
 
 This requires an ARM64 Docker host. The build downloads the
-[OPK 0.1.3 release](https://github.com/arm/open-perception-kit/releases/tag/v0.1.3)
+[OPK release](https://github.com/arm/open-perception-kit/releases)
 and verifies its SHA256.
 
 ## Running
@@ -98,9 +98,7 @@ memory requirements for every session.
 
 Without a model path, the service starts with no registered models. A model
 package contains `opchain.json`, `model.json`, and its referenced model files.
-OPK packages use string descriptor versions (for example, `"1.0.0"` in
-`model.json` and `"1.0.1"` in `opchain.json`) and `opk-*` operation IDs. These
-schema versions are independent of the OPK release version.
+OPK packages use v2 descriptors and `opk-*` operation IDs.
 
 The package directory name becomes the model ID used by workflow inference
 stages. For example:

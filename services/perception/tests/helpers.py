@@ -16,7 +16,7 @@ def create_model(model_path: Path) -> Path:
     (model_path / "model.json").write_text(
         json.dumps(
             {
-                "version": "1.0.0",
+                "version": "2.0.0",
                 "name": model_path.name,
                 "modelFile": "model.bin",
                 "dynamicOutput": True,
@@ -33,7 +33,7 @@ def create_model(model_path: Path) -> Path:
     (model_path / "opchain.json").write_text(
         json.dumps(
             {
-                "version": "1.0.1",
+                "version": "2.0.0",
                 "name": model_path.name,
                 "description": f"Test package for {model_path.name}",
                 "ops": [

@@ -6,10 +6,10 @@ use open_perception_kit::{Envelope, NativePayload, external_key, external_payloa
 
 use super::{
     PerceptionPayload, PerceptionResult, PerceptionResultError,
-    result::{BoundingBox, BoxDetection, BoxDetections, ClassificationCandidate, ObjectMetadata},
+    result::{BoxDetections, ClassificationCandidate},
 };
 
-const BOX_DETECTIONS_ID: u64 = 556_103_652_012_567_315;
+const BOX_DETECTIONS_ID: u64 = 3_248_104_387_212_218_840;
 
 fn replace_once(bytes: &mut [u8], from: &[u8], to: &[u8]) {
     assert_eq!(from.len(), to.len());
@@ -62,69 +62,16 @@ fn decode_preserves_known_payload_order() {
 }
 
 #[test]
-fn decode_maps_nested_metadata_to_cairn_types() {
-    let mut layer = opk::LayerInfoT::default();
-    layer.model = Some("detector-a".to_owned());
-    let mut detection = opk::BoxDetectionT::default();
-    detection.class_id = 3;
-    detection.text = Some("car".to_owned());
-    let mut first = opk::BoxDetectionsT::default();
-    first.layer = Some(Box::new(layer));
-    first.detections = Some(vec![detection]);
-
-    let mut envelope = Envelope::new();
-    envelope.add(first);
-    let result = PerceptionResult::decode(&envelope.serialize()).expect("packet should decode");
-
-    let PerceptionPayload::BoxDetections(BoxDetections {
-        layer: Some(layer),
-        detections: Some(detections),
-        ..
-    }) = &result.entries()[0]
-    else {
-        panic!("first entry should be Cairn-owned box detections");
-    };
-    assert_eq!(layer.model.as_deref(), Some("detector-a"));
-    assert_eq!(detections[0].class_id, 3);
-    assert_eq!(detections[0].text.as_deref(), Some("car"));
-}
-
-#[test]
-fn box_detection_mapping_preserves_nested_metadata() {
-    let mut object = opk::ObjectMetaT::default();
-    object.creation_ts_ns = 42;
-    let mut bounding_box = opk::BoundingBoxT::default();
-    bounding_box.width = 30.75;
-    bounding_box.height = 40.5;
-    let mut detection = opk::BoxDetectionT::default();
-    detection.object = Some(Box::new(object));
-    detection.box_ = Some(Box::new(bounding_box));
-
-    let mapped = BoxDetection::from(detection);
-
-    assert!(matches!(
-        mapped.object,
-        Some(ObjectMetadata {
-            creation_timestamp_ns: 42,
-            ..
-        })
-    ));
-    assert!(matches!(
-        mapped.bounding_box,
-        Some(BoundingBox { width, height, .. })
-            if width == 30.75 && height == 40.5
-    ));
-}
-
-#[test]
-fn classification_candidate_mapping_preserves_renamed_fields() {
+fn classification_candidate_mapping_preserves_optional_fields() {
     let mut candidate = opk::ClassificationCandidateT::default();
-    candidate.w = 12.5;
-    candidate.h = 8.25;
+    candidate.confidence = Some(0.75);
+    candidate.class_id = Some(4);
+    candidate.text = Some("car".into());
 
     let mapped = ClassificationCandidate::from(candidate);
-    assert_eq!(mapped.width, 12.5);
-    assert_eq!(mapped.height, 8.25);
+    assert_eq!(mapped.confidence, Some(0.75));
+    assert_eq!(mapped.class_id, Some(4));
+    assert_eq!(mapped.text.as_deref(), Some("car"));
 }
 
 #[test]
@@ -135,17 +82,22 @@ fn decode_exposes_all_result_families() {
     envelope.add(opk::FrameContextT::default());
     envelope.add(opk::ObjectEmbeddingsT::default());
     envelope.add(opk::ObjectTracksT::default());
-    envelope.add(opk::PerformanceOverlayT::default());
-    envelope.add(opk::PoseEstimationsT::default());
+    envelope.add(opk::PerformanceMeasurementsT::default());
+    envelope.add(opk::GazeMeasurementsT::default());
     envelope.add(opk::SegmentationMasksT::default());
     envelope.add(opk::TrackTracesT::default());
     envelope.add(opk::SemanticSegmentationMasksT::default());
     envelope.add(opk::InstanceSegmentationMasksT::default());
     envelope.add(opk::VoiceActivityDetectionsT::default());
     envelope.add(opk::TurnDetectionsT::default());
+    envelope.add(opk::AudioWindowsT::default());
+    envelope.add(opk::CameraContactsT::default());
+    envelope.add(opk::PersonPresencesT::default());
+    envelope.add(opk::PitchEstimatesT::default());
 
     let result = PerceptionResult::decode(&envelope.serialize()).expect("packet should decode");
 
+    assert_eq!(result.entries().len(), 17);
     assert!(matches!(
         result.entries()[0],
         PerceptionPayload::BoxDetections(_)
@@ -168,11 +120,11 @@ fn decode_exposes_all_result_families() {
     ));
     assert!(matches!(
         result.entries()[5],
-        PerceptionPayload::PerformanceOverlay(_)
+        PerceptionPayload::PerformanceMeasurements(_)
     ));
     assert!(matches!(
         result.entries()[6],
-        PerceptionPayload::PoseEstimations(_)
+        PerceptionPayload::GazeMeasurements(_)
     ));
     assert!(matches!(
         result.entries()[7],
@@ -182,7 +134,6 @@ fn decode_exposes_all_result_families() {
         result.entries()[8],
         PerceptionPayload::TrackTraces(_)
     ));
-    assert_eq!(result.entries().len(), 13);
     assert!(matches!(
         result.entries()[9],
         PerceptionPayload::SemanticSegmentationMasks(_)
@@ -198,6 +149,22 @@ fn decode_exposes_all_result_families() {
     assert!(matches!(
         result.entries()[12],
         PerceptionPayload::TurnDetections(_)
+    ));
+    assert!(matches!(
+        result.entries()[13],
+        PerceptionPayload::AudioWindows(_)
+    ));
+    assert!(matches!(
+        result.entries()[14],
+        PerceptionPayload::CameraContacts(_)
+    ));
+    assert!(matches!(
+        result.entries()[15],
+        PerceptionPayload::PersonPresences(_)
+    ));
+    assert!(matches!(
+        result.entries()[16],
+        PerceptionPayload::PitchEstimates(_)
     ));
 }
 
@@ -216,7 +183,7 @@ fn decode_returns_typed_identity_errors_with_exact_packet() {
         open_perception_kit::OPEN_PERCEPTION_KIT_NAME.as_bytes(),
     );
     cases.push((missing, |error| {
-        matches!(error, PerceptionResultError::MissingProducerIdentity { .. })
+        matches!(error, PerceptionResultError::UnexpectedProducer { .. })
     }));
     let mut malformed = exact.clone();
     replace_once(
@@ -225,10 +192,7 @@ fn decode_returns_typed_identity_errors_with_exact_packet() {
         b"Open_perception_kit",
     );
     cases.push((malformed, |error| {
-        matches!(
-            error,
-            PerceptionResultError::MalformedProducerIdentity { .. }
-        )
+        matches!(error, PerceptionResultError::UnexpectedProducer { .. })
     }));
     let mut unexpected = exact.clone();
     replace_once(
@@ -257,12 +221,7 @@ fn decode_returns_typed_identity_errors_with_exact_packet() {
         open_perception_kit::SCHEMA_SET_SHA256.as_bytes(),
         b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     );
-    cases.push((schema, |error| {
-        matches!(
-            error,
-            PerceptionResultError::IncompatibleProducerSchema { .. }
-        )
-    }));
+    assert!(PerceptionResult::decode(&schema).is_ok());
 
     for (packet, matches_expected_variant) in cases {
         let error = PerceptionResult::decode(&packet).expect_err("identity mismatch should fail");
@@ -436,14 +395,18 @@ fn decode_validates_schema_major_for_all_result_families() {
     assert_unsupported!(opk::FrameContextT);
     assert_unsupported!(opk::ObjectEmbeddingsT);
     assert_unsupported!(opk::ObjectTracksT);
-    assert_unsupported!(opk::PerformanceOverlayT);
-    assert_unsupported!(opk::PoseEstimationsT);
+    assert_unsupported!(opk::PerformanceMeasurementsT);
+    assert_unsupported!(opk::GazeMeasurementsT);
     assert_unsupported!(opk::SegmentationMasksT);
     assert_unsupported!(opk::TrackTracesT);
     assert_unsupported!(opk::SemanticSegmentationMasksT);
     assert_unsupported!(opk::InstanceSegmentationMasksT);
     assert_unsupported!(opk::VoiceActivityDetectionsT);
     assert_unsupported!(opk::TurnDetectionsT);
+    assert_unsupported!(opk::AudioWindowsT);
+    assert_unsupported!(opk::CameraContactsT);
+    assert_unsupported!(opk::PersonPresencesT);
+    assert_unsupported!(opk::PitchEstimatesT);
 }
 
 #[test]

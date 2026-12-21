@@ -15,18 +15,33 @@ import typing
 from typing import TypeAlias
 __all__ = [
     "AudioFrameContext",
+    "AudioWindow",
+    "AudioWindows",
     "BitmapData",
+    "BitmapEncoding",
     "BoundingBox",
     "BoxDetection",
     "BoxDetections",
+    "CameraContact",
+    "CameraContactResult",
+    "CameraContacts",
     "Classification",
     "ClassificationCandidate",
+    "ClassificationKind",
     "Classifications",
+    "CoordinateUnits",
     "DebugOutput",
     "DebugPorts",
     "DeploymentValidationError",
+    "EmbeddingMetric",
+    "EmbeddingSpace",
     "ExternalPayload",
     "FrameContext",
+    "FrameRate",
+    "GazeAngles",
+    "GazeMeasurement",
+    "GazeMeasurements",
+    "ImageSpace",
     "IncompatibleProducerSchemaError",
     "InstanceSegmentationMask",
     "InstanceSegmentationMasks",
@@ -40,6 +55,7 @@ __all__ = [
     "ObjectMetadata",
     "ObjectTrack",
     "ObjectTracks",
+    "OpacityMeaning",
     "Perception",
     "PerceptionDeploymentError",
     "PerceptionError",
@@ -48,14 +64,17 @@ __all__ = [
     "PerceptionResultError",
     "PerceptionSession",
     "PerceptionWorkflow",
-    "PerformanceOverlay",
+    "PerformanceMeasurements",
     "PersonPresence",
+    "PersonPresenceResult",
+    "PersonPresences",
+    "PitchEstimate",
+    "PitchEstimates",
     "Point2d",
-    "PoseEstimation",
-    "PoseEstimations",
     "ProducerIdentityError",
     "ProducerInfo",
     "ResolvedStage",
+    "ScopeTiming",
     "SegmentationMask",
     "SegmentationMasks",
     "SemanticSegmentationMask",
@@ -66,8 +85,14 @@ __all__ = [
     "SessionTopics",
     "StageHandle",
     "StatusInfo",
+    "TrackAssociation",
+    "TrackAssociationKind",
+    "TrackIdentity",
+    "TrackObservationState",
     "TrackTrace",
     "TrackTraces",
+    "TrackingSample",
+    "TrackingTimeSource",
     "TurnDetection",
     "TurnDetections",
     "UnexpectedProducerError",
@@ -81,7 +106,7 @@ __all__ = [
     "VoiceActivityDetections",
 ]
 
-PerceptionPayload: TypeAlias = BoxDetections  |  Classifications  |  FrameContext  |  ObjectEmbeddings  |  ObjectTracks  |  PerformanceOverlay  |  PoseEstimations  |  SemanticSegmentationMasks  |  InstanceSegmentationMasks  |  VoiceActivityDetections  |  TurnDetections  |  SegmentationMasks  |  TrackTraces  |  ExternalPayload  |  UnknownPayload  |  MalformedKnownPayload
+PerceptionPayload: TypeAlias = AudioWindows  |  BoxDetections  |  CameraContacts  |  Classifications  |  FrameContext  |  GazeMeasurements  |  InstanceSegmentationMasks  |  ObjectEmbeddings  |  ObjectTracks  |  PerformanceMeasurements  |  PersonPresences  |  PitchEstimates  |  SegmentationMasks  |  SemanticSegmentationMasks  |  TrackTraces  |  TurnDetections  |  VoiceActivityDetections  |  ExternalPayload  |  UnknownPayload  |  MalformedKnownPayload
 r"""
 A decoded or preserved Perception result entry.
 """
@@ -121,6 +146,51 @@ class AudioFrameContext:
         r"""
         Samples removed from the end of the audio.
         """
+    @property
+    def presentation_timestamp_ns(self) -> typing.Optional[builtins.int]:
+        r"""
+        Source media timestamp.
+        """
+
+@typing.final
+class AudioWindow:
+    r"""
+    Source identity, sample range, and timestamps for one audio window.
+    """
+    @property
+    def object(self) -> typing.Optional[ObjectMetadata]: ...
+    @property
+    def source_id(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def session_id(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def segment_index(self) -> builtins.int: ...
+    @property
+    def sample_rate_hz(self) -> builtins.int: ...
+    @property
+    def window_start_sample(self) -> builtins.int: ...
+    @property
+    def window_end_sample(self) -> builtins.int: ...
+    @property
+    def window_start_timestamp_ns(self) -> typing.Optional[builtins.int]: ...
+    @property
+    def window_end_timestamp_ns(self) -> typing.Optional[builtins.int]: ...
+    @property
+    def discontinuity(self) -> builtins.bool: ...
+
+@typing.final
+class AudioWindows:
+    r"""
+    One audio-windows payload.
+    """
+    @property
+    def schema_major(self) -> builtins.int: ...
+    @property
+    def schema_minor(self) -> builtins.int: ...
+    @property
+    def layer(self) -> typing.Optional[LayerInfo]: ...
+    @property
+    def windows(self) -> typing.Optional[builtins.list[AudioWindow]]: ...
 
 @typing.final
 class BitmapData:
@@ -138,72 +208,73 @@ class BitmapData:
         Bitmap height in pixels.
         """
     @property
-    def value_type(self) -> typing.Optional[builtins.str]:
+    def encoding(self) -> BitmapEncoding:
         r"""
-        Element type used to encode the pixel data.
+        Pixel encoding.
         """
     @property
     def pixels(self) -> typing.Optional[bytes]:
         r"""
         Raw bitmap bytes.
         """
+    @property
+    def space(self) -> typing.Optional[ImageSpace]:
+        r"""
+        Coordinate system of the bitmap.
+        """
+
+class BitmapEncoding:
+    @typing.final
+    class Unspecified(BitmapEncoding):
+        __match_args__ = ()
+        def __new__(cls) -> BitmapEncoding.Unspecified: ...
+    
+    @typing.final
+    class Uint8(BitmapEncoding):
+        __match_args__ = ()
+        def __new__(cls) -> BitmapEncoding.Uint8: ...
+    
+    @typing.final
+    class Uint32LE(BitmapEncoding):
+        __match_args__ = ()
+        def __new__(cls) -> BitmapEncoding.Uint32LE: ...
+    
+    @typing.final
+    class Unknown(BitmapEncoding):
+        __match_args__ = ("value",)
+        @property
+        def value(self) -> builtins.int: ...
+        def __new__(cls, value: builtins.int) -> BitmapEncoding.Unknown: ...
+    
+    ...
 
 @typing.final
 class BoundingBox:
-    r"""
-    Axis-aligned bounding box.
-    """
     @property
-    def x(self) -> builtins.float:
-        r"""
-        Horizontal coordinate.
-        """
+    def x(self) -> builtins.float: ...
     @property
-    def y(self) -> builtins.float:
-        r"""
-        Vertical coordinate.
-        """
+    def y(self) -> builtins.float: ...
     @property
-    def width(self) -> builtins.float:
-        r"""
-        Width.
-        """
+    def width(self) -> builtins.float: ...
     @property
-    def height(self) -> builtins.float:
-        r"""
-        Height.
-        """
+    def height(self) -> builtins.float: ...
+    @property
+    def space(self) -> typing.Optional[ImageSpace]: ...
+    @property
+    def units(self) -> CoordinateUnits: ...
 
 @typing.final
 class BoxDetection:
-    r"""
-    One detected object.
-    """
     @property
-    def object(self) -> typing.Optional[ObjectMetadata]:
-        r"""
-        Metadata for the associated object.
-        """
+    def object(self) -> typing.Optional[ObjectMetadata]: ...
     @property
-    def bounding_box(self) -> typing.Optional[BoundingBox]:
-        r"""
-        Bounding box for the object.
-        """
+    def bounding_box(self) -> typing.Optional[BoundingBox]: ...
     @property
-    def confidence(self) -> builtins.float:
-        r"""
-        Confidence score.
-        """
+    def confidence(self) -> builtins.float: ...
     @property
-    def class_id(self) -> builtins.int:
-        r"""
-        Numeric class identifier.
-        """
+    def class_id(self) -> typing.Optional[builtins.int]: ...
     @property
-    def text(self) -> typing.Optional[builtins.str]:
-        r"""
-        Human-readable class label.
-        """
+    def text(self) -> typing.Optional[builtins.str]: ...
 
 @typing.final
 class BoxDetections:
@@ -232,6 +303,44 @@ class BoxDetections:
         """
 
 @typing.final
+class CameraContact:
+    r"""
+    Camera-contact observation for a subject.
+    """
+    @property
+    def object(self) -> typing.Optional[ObjectMetadata]: ...
+    @property
+    def result(self) -> typing.Optional[CameraContactResult]: ...
+    @property
+    def subject_id(self) -> typing.Optional[builtins.int]: ...
+
+@typing.final
+class CameraContactResult:
+    r"""
+    Camera-contact decision and model confidence.
+    """
+    @property
+    def in_contact(self) -> builtins.bool: ...
+    @property
+    def confidence(self) -> typing.Optional[builtins.float]: ...
+    @property
+    def model_class_index(self) -> typing.Optional[builtins.int]: ...
+
+@typing.final
+class CameraContacts:
+    r"""
+    One camera-contacts payload.
+    """
+    @property
+    def schema_major(self) -> builtins.int: ...
+    @property
+    def schema_minor(self) -> builtins.int: ...
+    @property
+    def layer(self) -> typing.Optional[LayerInfo]: ...
+    @property
+    def contacts(self) -> typing.Optional[builtins.list[CameraContact]]: ...
+
+@typing.final
 class Classification:
     r"""
     Classification candidates associated with one object.
@@ -246,6 +355,12 @@ class Classification:
         r"""
         Candidate classifications.
         """
+    @property
+    def label_set(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def kind(self) -> ClassificationKind: ...
+    @property
+    def subject_id(self) -> typing.Optional[builtins.int]: ...
 
 @typing.final
 class ClassificationCandidate:
@@ -253,12 +368,12 @@ class ClassificationCandidate:
     Candidate label for a classification.
     """
     @property
-    def confidence(self) -> builtins.float:
+    def confidence(self) -> typing.Optional[builtins.float]:
         r"""
         Confidence score.
         """
     @property
-    def class_id(self) -> builtins.int:
+    def class_id(self) -> typing.Optional[builtins.int]:
         r"""
         Numeric class identifier.
         """
@@ -267,26 +382,31 @@ class ClassificationCandidate:
         r"""
         Human-readable class label.
         """
-    @property
-    def x(self) -> builtins.float:
-        r"""
-        Horizontal coordinate.
-        """
-    @property
-    def y(self) -> builtins.float:
-        r"""
-        Vertical coordinate.
-        """
-    @property
-    def width(self) -> builtins.float:
-        r"""
-        Width.
-        """
-    @property
-    def height(self) -> builtins.float:
-        r"""
-        Height.
-        """
+
+class ClassificationKind:
+    @typing.final
+    class Unspecified(ClassificationKind):
+        __match_args__ = ()
+        def __new__(cls) -> ClassificationKind.Unspecified: ...
+    
+    @typing.final
+    class Categorical(ClassificationKind):
+        __match_args__ = ()
+        def __new__(cls) -> ClassificationKind.Categorical: ...
+    
+    @typing.final
+    class RecognizedText(ClassificationKind):
+        __match_args__ = ()
+        def __new__(cls) -> ClassificationKind.RecognizedText: ...
+    
+    @typing.final
+    class Unrecognized(ClassificationKind):
+        __match_args__ = ("value",)
+        @property
+        def value(self) -> builtins.int: ...
+        def __new__(cls, value: builtins.int) -> ClassificationKind.Unrecognized: ...
+    
+    ...
 
 @typing.final
 class Classifications:
@@ -313,11 +433,26 @@ class Classifications:
         r"""
         Object classifications.
         """
-    @property
-    def person_presence(self) -> typing.Optional[builtins.list[PersonPresence]]:
-        r"""
-        Person-presence classifications.
-        """
+
+class CoordinateUnits:
+    @typing.final
+    class Pixels(CoordinateUnits):
+        __match_args__ = ()
+        def __new__(cls) -> CoordinateUnits.Pixels: ...
+    
+    @typing.final
+    class Normalized(CoordinateUnits):
+        __match_args__ = ()
+        def __new__(cls) -> CoordinateUnits.Normalized: ...
+    
+    @typing.final
+    class Unknown(CoordinateUnits):
+        __match_args__ = ("value",)
+        @property
+        def value(self) -> builtins.int: ...
+        def __new__(cls, value: builtins.int) -> CoordinateUnits.Unknown: ...
+    
+    ...
 
 @typing.final
 class DebugOutput:
@@ -378,6 +513,38 @@ class DeploymentValidationError(PerceptionDeploymentError):
         Validation errors that caused the deployment rejection.
         """
 
+class EmbeddingMetric:
+    @typing.final
+    class Unspecified(EmbeddingMetric):
+        __match_args__ = ()
+        def __new__(cls) -> EmbeddingMetric.Unspecified: ...
+    
+    @typing.final
+    class Cosine(EmbeddingMetric):
+        __match_args__ = ()
+        def __new__(cls) -> EmbeddingMetric.Cosine: ...
+    
+    @typing.final
+    class Unknown(EmbeddingMetric):
+        __match_args__ = ("value",)
+        @property
+        def value(self) -> builtins.int: ...
+        def __new__(cls, value: builtins.int) -> EmbeddingMetric.Unknown: ...
+    
+    ...
+
+@typing.final
+class EmbeddingSpace:
+    r"""
+    Space and distance metric for an object embedding.
+    """
+    @property
+    def id(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def dimensions(self) -> builtins.int: ...
+    @property
+    def metric(self) -> EmbeddingMetric: ...
+
 @typing.final
 class ExternalPayload:
     r"""
@@ -425,6 +592,69 @@ class FrameContext:
         Audio frame geometry.
         """
 
+@typing.final
+class FrameRate:
+    r"""
+    Measured inference frame rate.
+    """
+    @property
+    def fps(self) -> typing.Optional[builtins.float]: ...
+
+@typing.final
+class GazeAngles:
+    r"""
+    Yaw and pitch of a gaze measurement in degrees.
+    """
+    @property
+    def yaw_degrees(self) -> builtins.float: ...
+    @property
+    def pitch_degrees(self) -> builtins.float: ...
+
+@typing.final
+class GazeMeasurement:
+    r"""
+    Gaze measurement for one subject.
+    """
+    @property
+    def object(self) -> typing.Optional[ObjectMetadata]: ...
+    @property
+    def subject_id(self) -> typing.Optional[builtins.int]: ...
+    @property
+    def angles(self) -> typing.Optional[GazeAngles]: ...
+    @property
+    def confidence(self) -> typing.Optional[builtins.float]: ...
+
+@typing.final
+class GazeMeasurements:
+    r"""
+    One gaze-measurements payload.
+    """
+    @property
+    def schema_major(self) -> builtins.int: ...
+    @property
+    def schema_minor(self) -> builtins.int: ...
+    @property
+    def layer(self) -> typing.Optional[LayerInfo]: ...
+    @property
+    def measurements(self) -> typing.Optional[builtins.list[GazeMeasurement]]: ...
+
+@typing.final
+class ImageSpace:
+    @property
+    def frame_id(self) -> builtins.int: ...
+    @property
+    def width(self) -> builtins.int: ...
+    @property
+    def height(self) -> builtins.int: ...
+    @property
+    def origin_x(self) -> builtins.float: ...
+    @property
+    def origin_y(self) -> builtins.float: ...
+    @property
+    def extent_width(self) -> builtins.float: ...
+    @property
+    def extent_height(self) -> builtins.float: ...
+
 class IncompatibleProducerSchemaError(ProducerIdentityError):
     r"""
     Raised when the producer schema set differs from the supported schema set.
@@ -447,12 +677,12 @@ class InstanceSegmentationMask:
         Segmentation bitmap.
         """
     @property
-    def class_id(self) -> builtins.int:
+    def class_id(self) -> typing.Optional[builtins.int]:
         r"""
         Detected class identifier.
         """
     @property
-    def confidence(self) -> builtins.float:
+    def confidence(self) -> typing.Optional[builtins.float]:
         r"""
         Confidence score.
         """
@@ -460,6 +690,11 @@ class InstanceSegmentationMask:
     def bounding_box(self) -> typing.Optional[BoundingBox]:
         r"""
         Bounding box of the instance.
+        """
+    @property
+    def label_set(self) -> typing.Optional[builtins.str]:
+        r"""
+        Set of class labels used by this mask.
         """
 
 @typing.final
@@ -496,49 +731,20 @@ class InvalidEnvelopeError(PerceptionResultError):
 
 @typing.final
 class LayerInfo:
-    r"""
-    Metadata describing the layer that produced a result.
-    """
     @property
-    def engine(self) -> typing.Optional[builtins.str]:
-        r"""
-        Inference engine name.
-        """
+    def engine(self) -> typing.Optional[builtins.str]: ...
     @property
-    def model(self) -> typing.Optional[builtins.str]:
-        r"""
-        Model name.
-        """
+    def model(self) -> typing.Optional[builtins.str]: ...
     @property
-    def tags(self) -> typing.Optional[builtins.str]:
-        r"""
-        Producer-defined layer tags.
-        """
+    def tags(self) -> typing.Optional[builtins.str]: ...
     @property
-    def infer_element_id(self) -> typing.Optional[builtins.str]:
-        r"""
-        Identifier of the inference element.
-        """
+    def infer_element_id(self) -> typing.Optional[builtins.str]: ...
     @property
-    def label_family(self) -> typing.Optional[builtins.str]:
-        r"""
-        Label family emitted by the model.
-        """
+    def label_family(self) -> typing.Optional[builtins.str]: ...
     @property
-    def content_type(self) -> typing.Optional[builtins.str]:
-        r"""
-        Layer content type.
-        """
+    def compositing_mode(self) -> typing.Optional[builtins.str]: ...
     @property
-    def compositing_mode(self) -> typing.Optional[builtins.str]:
-        r"""
-        Layer compositing mode.
-        """
-    @property
-    def producer(self) -> typing.Optional[ProducerInfo]:
-        r"""
-        Identity of the component that produced the layer.
-        """
+    def producer(self) -> typing.Optional[ProducerInfo]: ...
 
 @typing.final
 class MalformedKnownPayload:
@@ -592,6 +798,16 @@ class ObjectEmbedding:
     def values(self) -> typing.Optional[builtins.list[builtins.float]]:
         r"""
         Embedding vector values.
+        """
+    @property
+    def space(self) -> typing.Optional[EmbeddingSpace]:
+        r"""
+        Description of the embedding space.
+        """
+    @property
+    def subject_id(self) -> typing.Optional[builtins.int]:
+        r"""
+        Identifier of the embedded subject.
         """
 
 @typing.final
@@ -652,14 +868,14 @@ class ObjectTrack:
         Metadata for the associated object.
         """
     @property
-    def source_id(self) -> builtins.int:
+    def source_id(self) -> typing.Optional[builtins.int]:
         r"""
         Identifier of the tracking source.
         """
     @property
-    def track_id(self) -> builtins.int:
+    def identity(self) -> typing.Optional[TrackIdentity]:
         r"""
-        Tracked-object identifier.
+        Stable identity assigned by the tracker.
         """
     @property
     def bounding_box(self) -> typing.Optional[BoundingBox]:
@@ -667,12 +883,12 @@ class ObjectTrack:
         Bounding box for the object.
         """
     @property
-    def confidence(self) -> builtins.float:
+    def source_confidence(self) -> typing.Optional[builtins.float]:
         r"""
-        Confidence score.
+        Confidence reported by the detection source.
         """
     @property
-    def class_id(self) -> builtins.int:
+    def class_id(self) -> typing.Optional[builtins.int]:
         r"""
         Numeric class identifier.
         """
@@ -682,14 +898,19 @@ class ObjectTrack:
         Human-readable class label.
         """
     @property
-    def diagnostic(self) -> typing.Optional[builtins.str]:
+    def association(self) -> typing.Optional[TrackAssociation]:
         r"""
-        Optional tracker diagnostic.
+        Association with the previous observation.
         """
     @property
-    def predicted_only(self) -> builtins.bool:
+    def sample(self) -> typing.Optional[TrackingSample]:
         r"""
-        Whether the track is based only on prediction.
+        Tracker timing and observation state.
+        """
+    @property
+    def source_frame_index(self) -> typing.Optional[builtins.int]:
+        r"""
+        Source frame index.
         """
 
 @typing.final
@@ -717,6 +938,36 @@ class ObjectTracks:
         r"""
         Tracked objects.
         """
+    @property
+    def display_identity(self) -> builtins.bool:
+        r"""
+        Whether to display tracked identities.
+        """
+
+class OpacityMeaning:
+    @typing.final
+    class Unspecified(OpacityMeaning):
+        __match_args__ = ()
+        def __new__(cls) -> OpacityMeaning.Unspecified: ...
+    
+    @typing.final
+    class BackgroundOpacity(OpacityMeaning):
+        __match_args__ = ()
+        def __new__(cls) -> OpacityMeaning.BackgroundOpacity: ...
+    
+    @typing.final
+    class RegionOpacity(OpacityMeaning):
+        __match_args__ = ()
+        def __new__(cls) -> OpacityMeaning.RegionOpacity: ...
+    
+    @typing.final
+    class Unknown(OpacityMeaning):
+        __match_args__ = ("value",)
+        @property
+        def value(self) -> builtins.int: ...
+        def __new__(cls, value: builtins.int) -> OpacityMeaning.Unknown: ...
+    
+    ...
 
 @typing.final
 class Perception:
@@ -877,46 +1128,92 @@ class PerceptionWorkflow:
         """
 
 @typing.final
-class PerformanceOverlay:
+class PerformanceMeasurements:
     r"""
-    One performance-overlay payload.
+    One performance-measurements payload.
     """
     @property
-    def schema_major(self) -> builtins.int:
-        r"""
-        Payload schema major version.
-        """
+    def schema_major(self) -> builtins.int: ...
     @property
-    def schema_minor(self) -> builtins.int:
-        r"""
-        Payload schema minor version.
-        """
+    def schema_minor(self) -> builtins.int: ...
     @property
-    def lines(self) -> typing.Optional[builtins.list[builtins.str]]:
-        r"""
-        Performance overlay text lines.
-        """
+    def pixel_format(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def timings(self) -> typing.Optional[builtins.list[ScopeTiming]]: ...
+    @property
+    def frame_rate(self) -> typing.Optional[FrameRate]: ...
+    @property
+    def producer(self) -> typing.Optional[ProducerInfo]: ...
 
 @typing.final
 class PersonPresence:
-    r"""
-    Person-presence probabilities associated with one object.
-    """
     @property
     def object(self) -> typing.Optional[ObjectMetadata]:
         r"""
         Metadata for the associated object.
         """
     @property
-    def yes_confidence(self) -> builtins.float:
-        r"""
-        Confidence that the object represents a person.
-        """
+    def result(self) -> typing.Optional[PersonPresenceResult]: ...
     @property
-    def no_confidence(self) -> builtins.float:
-        r"""
-        Confidence that the object does not represent a person.
-        """
+    def subject_id(self) -> typing.Optional[builtins.int]: ...
+
+@typing.final
+class PersonPresenceResult:
+    @property
+    def person_present(self) -> builtins.bool: ...
+    @property
+    def yes_score(self) -> typing.Optional[builtins.float]: ...
+    @property
+    def no_score(self) -> typing.Optional[builtins.float]: ...
+
+@typing.final
+class PersonPresences:
+    @property
+    def schema_major(self) -> builtins.int: ...
+    @property
+    def schema_minor(self) -> builtins.int: ...
+    @property
+    def layer(self) -> typing.Optional[LayerInfo]: ...
+    @property
+    def presences(self) -> typing.Optional[builtins.list[PersonPresence]]: ...
+
+@typing.final
+class PitchEstimate:
+    r"""
+    Estimated pitch for one audio window.
+    """
+    @property
+    def object(self) -> typing.Optional[ObjectMetadata]: ...
+    @property
+    def frequency_hz(self) -> typing.Optional[builtins.float]: ...
+    @property
+    def periodicity(self) -> typing.Optional[builtins.float]: ...
+    @property
+    def voiced(self) -> typing.Optional[builtins.bool]: ...
+    @property
+    def window_start_sample(self) -> builtins.int: ...
+    @property
+    def window_end_sample(self) -> builtins.int: ...
+    @property
+    def window_start_timestamp_ns(self) -> typing.Optional[builtins.int]: ...
+    @property
+    def window_end_timestamp_ns(self) -> typing.Optional[builtins.int]: ...
+    @property
+    def discontinuity(self) -> builtins.bool: ...
+
+@typing.final
+class PitchEstimates:
+    r"""
+    One pitch-estimates payload.
+    """
+    @property
+    def schema_major(self) -> builtins.int: ...
+    @property
+    def schema_minor(self) -> builtins.int: ...
+    @property
+    def layer(self) -> typing.Optional[LayerInfo]: ...
+    @property
+    def estimates(self) -> typing.Optional[builtins.list[PitchEstimate]]: ...
 
 @typing.final
 class Point2d:
@@ -933,57 +1230,10 @@ class Point2d:
         r"""
         Vertical coordinate.
         """
-
-@typing.final
-class PoseEstimation:
-    r"""
-    One estimated object pose.
-    """
     @property
-    def object(self) -> typing.Optional[ObjectMetadata]:
+    def sample(self) -> typing.Optional[TrackingSample]:
         r"""
-        Metadata for the associated object.
-        """
-    @property
-    def confidence(self) -> builtins.float:
-        r"""
-        Confidence score.
-        """
-    @property
-    def yaw(self) -> builtins.float:
-        r"""
-        Estimated yaw angle.
-        """
-    @property
-    def pitch(self) -> builtins.float:
-        r"""
-        Estimated pitch angle.
-        """
-
-@typing.final
-class PoseEstimations:
-    r"""
-    One pose-estimations payload.
-    """
-    @property
-    def schema_major(self) -> builtins.int:
-        r"""
-        Payload schema major version.
-        """
-    @property
-    def schema_minor(self) -> builtins.int:
-        r"""
-        Payload schema minor version.
-        """
-    @property
-    def layer(self) -> typing.Optional[LayerInfo]:
-        r"""
-        Metadata for the layer that produced the payload.
-        """
-    @property
-    def poses(self) -> typing.Optional[builtins.list[PoseEstimation]]:
-        r"""
-        Estimated object poses.
+        Timing and state of the corresponding tracker observation.
         """
 
 class ProducerIdentityError(PerceptionResultError):
@@ -1059,6 +1309,20 @@ class ResolvedStage:
         """
 
 @typing.final
+class ScopeTiming:
+    r"""
+    Timings for one named inference scope.
+    """
+    @property
+    def name(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def mean_ms(self) -> typing.Optional[builtins.float]: ...
+    @property
+    def p95_ms(self) -> typing.Optional[builtins.float]: ...
+    @property
+    def scope_id(self) -> typing.Optional[builtins.str]: ...
+
+@typing.final
 class SegmentationMask:
     r"""
     One object segmentation mask.
@@ -1072,6 +1336,11 @@ class SegmentationMask:
     def bitmap(self) -> typing.Optional[BitmapData]:
         r"""
         Segmentation bitmap.
+        """
+    @property
+    def meaning(self) -> OpacityMeaning:
+        r"""
+        Meaning of bitmap opacity values.
         """
 
 @typing.final
@@ -1114,6 +1383,16 @@ class SemanticSegmentationMask:
     def bitmap(self) -> typing.Optional[BitmapData]:
         r"""
         Segmentation bitmap.
+        """
+    @property
+    def label_set(self) -> typing.Optional[builtins.str]:
+        r"""
+        Set of semantic labels used by the mask.
+        """
+    @property
+    def void_value(self) -> typing.Optional[builtins.int]:
+        r"""
+        Value representing an unlabeled pixel.
         """
 
 @typing.final
@@ -1226,6 +1505,88 @@ class StatusInfo:
         """
 
 @typing.final
+class TrackAssociation:
+    r"""
+    How a tracked observation was associated with its track.
+    """
+    @property
+    def kind(self) -> TrackAssociationKind: ...
+    @property
+    def score(self) -> typing.Optional[builtins.float]: ...
+
+class TrackAssociationKind:
+    @typing.final
+    class Unspecified(TrackAssociationKind):
+        __match_args__ = ()
+        def __new__(cls) -> TrackAssociationKind.Unspecified: ...
+    
+    @typing.final
+    class New(TrackAssociationKind):
+        __match_args__ = ()
+        def __new__(cls) -> TrackAssociationKind.New: ...
+    
+    @typing.final
+    class IoUScore(TrackAssociationKind):
+        __match_args__ = ()
+        def __new__(cls) -> TrackAssociationKind.IoUScore: ...
+    
+    @typing.final
+    class CosineScore(TrackAssociationKind):
+        __match_args__ = ()
+        def __new__(cls) -> TrackAssociationKind.CosineScore: ...
+    
+    @typing.final
+    class Reacquired(TrackAssociationKind):
+        __match_args__ = ()
+        def __new__(cls) -> TrackAssociationKind.Reacquired: ...
+    
+    @typing.final
+    class Unknown(TrackAssociationKind):
+        __match_args__ = ("value",)
+        @property
+        def value(self) -> builtins.int: ...
+        def __new__(cls, value: builtins.int) -> TrackAssociationKind.Unknown: ...
+    
+    ...
+
+@typing.final
+class TrackIdentity:
+    r"""
+    Stable identity of a tracked object.
+    """
+    @property
+    def tracker_id(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def session_id(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def track_id(self) -> builtins.int: ...
+
+class TrackObservationState:
+    @typing.final
+    class Unspecified(TrackObservationState):
+        __match_args__ = ()
+        def __new__(cls) -> TrackObservationState.Unspecified: ...
+    
+    @typing.final
+    class Observed(TrackObservationState):
+        __match_args__ = ()
+        def __new__(cls) -> TrackObservationState.Observed: ...
+    
+    @typing.final
+    class Predicted(TrackObservationState):
+        __match_args__ = ()
+        def __new__(cls) -> TrackObservationState.Predicted: ...
+    
+    @typing.final
+    class Unknown(TrackObservationState):
+        __match_args__ = ("value",)
+        @property
+        def value(self) -> builtins.int: ...
+        def __new__(cls, value: builtins.int) -> TrackObservationState.Unknown: ...
+    
+    ...
+
+@typing.final
 class TrackTrace:
     r"""
     One tracked object's path.
@@ -1236,14 +1597,19 @@ class TrackTrace:
         Metadata for the associated object.
         """
     @property
-    def track_id(self) -> builtins.int:
+    def identity(self) -> typing.Optional[TrackIdentity]:
         r"""
-        Tracked-object identifier.
+        Stable tracker identity.
         """
     @property
     def points(self) -> typing.Optional[builtins.list[Point2d]]:
         r"""
         Points in the tracked path.
+        """
+    @property
+    def space(self) -> typing.Optional[ImageSpace]:
+        r"""
+        Coordinate system of the trace.
         """
 
 @typing.final
@@ -1273,6 +1639,45 @@ class TrackTraces:
         """
 
 @typing.final
+class TrackingSample:
+    r"""
+    Timing and state of a tracked observation.
+    """
+    @property
+    def frame_index(self) -> builtins.int: ...
+    @property
+    def elapsed_ms(self) -> builtins.float: ...
+    @property
+    def time_source(self) -> TrackingTimeSource: ...
+    @property
+    def state(self) -> TrackObservationState: ...
+
+class TrackingTimeSource:
+    @typing.final
+    class Unspecified(TrackingTimeSource):
+        __match_args__ = ()
+        def __new__(cls) -> TrackingTimeSource.Unspecified: ...
+    
+    @typing.final
+    class MediaDelta(TrackingTimeSource):
+        __match_args__ = ()
+        def __new__(cls) -> TrackingTimeSource.MediaDelta: ...
+    
+    @typing.final
+    class FallbackDelta(TrackingTimeSource):
+        __match_args__ = ()
+        def __new__(cls) -> TrackingTimeSource.FallbackDelta: ...
+    
+    @typing.final
+    class Unknown(TrackingTimeSource):
+        __match_args__ = ("value",)
+        @property
+        def value(self) -> builtins.int: ...
+        def __new__(cls, value: builtins.int) -> TrackingTimeSource.Unknown: ...
+    
+    ...
+
+@typing.final
 class TurnDetection:
     r"""
     One model turn assessment, not a conversation-controller decision.
@@ -1283,12 +1688,12 @@ class TurnDetection:
         Metadata for the associated object.
         """
     @property
-    def turn_probability(self) -> builtins.float:
+    def turn_probability(self) -> typing.Optional[builtins.float]:
         r"""
         Model probability.
         """
     @property
-    def turn_complete(self) -> builtins.bool:
+    def turn_complete(self) -> typing.Optional[builtins.bool]:
         r"""
         Whether the configured model threshold was met.
         """
@@ -1475,44 +1880,9 @@ class VideoFrameContext:
         Original frame height in pixels.
         """
     @property
-    def source_crop_left(self) -> builtins.int:
+    def presentation_timestamp_ns(self) -> typing.Optional[builtins.int]:
         r"""
-        Pixels cropped from the left edge of the source frame.
-        """
-    @property
-    def source_crop_right(self) -> builtins.int:
-        r"""
-        Pixels cropped from the right edge of the source frame.
-        """
-    @property
-    def source_crop_top(self) -> builtins.int:
-        r"""
-        Pixels cropped from the top edge of the source frame.
-        """
-    @property
-    def source_crop_bottom(self) -> builtins.int:
-        r"""
-        Pixels cropped from the bottom edge of the source frame.
-        """
-    @property
-    def letterbox_left(self) -> builtins.int:
-        r"""
-        Pixels added at the left edge during letterboxing.
-        """
-    @property
-    def letterbox_right(self) -> builtins.int:
-        r"""
-        Pixels added at the right edge during letterboxing.
-        """
-    @property
-    def letterbox_top(self) -> builtins.int:
-        r"""
-        Pixels added at the top edge during letterboxing.
-        """
-    @property
-    def letterbox_bottom(self) -> builtins.int:
-        r"""
-        Pixels added at the bottom edge during letterboxing.
+        Source media timestamp.
         """
 
 @typing.final
@@ -1526,12 +1896,12 @@ class VoiceActivityDetection:
         Metadata for the associated object.
         """
     @property
-    def speech_probability(self) -> builtins.float:
+    def speech_probability(self) -> typing.Optional[builtins.float]:
         r"""
         Model probability.
         """
     @property
-    def speech_active(self) -> builtins.bool:
+    def speech_active(self) -> typing.Optional[builtins.bool]:
         r"""
         Speech state after hysteresis and attack/release filtering.
         """
