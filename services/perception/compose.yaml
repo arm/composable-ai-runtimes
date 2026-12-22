@@ -8,7 +8,16 @@ services:
       additional_contexts:
         workspace: ../..
       context: .
+      args:
+        PERCEPTION_SERVICE_UID: ${PERCEPTION_SERVICE_UID:-10002}
+        PERCEPTION_SERVICE_GID: ${PERCEPTION_SERVICE_GID:-10002}
     stop_grace_period: 15s
+    # Mount perception-results-ipc and use ipc: service:perception-service.
+    ipc: shareable
+    # 16 pipelines x 8 replies x 32 MiB, plus iceoryx2 metadata.
+    # Increase PERCEPTION_SHM_SIZE when raising CAIRN_RESULTS_MAX_REPLY_MIB
+    # or the limits on clients, active requests, or borrowed responses.
+    shm_size: ${PERCEPTION_SHM_SIZE:-4352m}
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       XDG_RUNTIME_DIR: /run/pipewire
@@ -28,6 +37,7 @@ services:
         protocol: tcp
     volumes:
       - pipewire-runtime:/run/pipewire:ro
+      - perception-results-ipc:/tmp/iceoryx2
     x-cairn:
       format_version: "0.1"
       service_version: 0.0.2
@@ -77,3 +87,12 @@ services:
 
 volumes:
   pipewire-runtime:
+  perception-results-ipc:
+    # Native clients need the same UID as Perception.
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "uid=${PERCEPTION_SERVICE_UID:-10002},\
+        gid=${PERCEPTION_SERVICE_GID:-10002},\
+        mode=0700,nosuid,nodev,noexec,size=16m"

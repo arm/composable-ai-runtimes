@@ -44,3 +44,12 @@ services:
 
 volumes:
   pipewire-runtime:
+  perception-results-ipc:
+    # Native clients need the same UID as Perception.
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "uid=${PERCEPTION_SERVICE_UID:-10002},\
+        gid=${PERCEPTION_SERVICE_GID:-10002},\
+        mode=0700,nosuid,nodev,noexec,size=16m"

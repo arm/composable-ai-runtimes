@@ -60,6 +60,12 @@ From the repository root, run the full service stack with:
 docker compose -f services/compose.yaml up --build
 ```
 
+Compose uses `PERCEPTION_SERVICE_UID` and `PERCEPTION_SERVICE_GID` (both
+default to `10002`) for the image build and the `perception-results-ipc`
+volume. Set them in the Compose environment to match a prebuilt image.
+Native clients must run with the same UID as Perception. If the IDs change,
+stop the service and its clients before recreating the IPC volume.
+
 ### Service
 
 ```bash
