@@ -4,54 +4,8 @@
 use open_perception_kit::Envelope;
 use open_perception_kit::fb::open_perception_kit::metadata as opk;
 
-use super::{PerceptionPayload, PerceptionResult, PerceptionResultError};
+use super::{PerceptionPayload, PerceptionResult};
 use crate::result::{BoundingBox, BoxDetection, BoxDetections, CoordinateUnits};
-
-#[test]
-fn decode_accepts_exact_and_same_major_sdk_versions() {
-    let expected = open_perception_kit::OPEN_PERCEPTION_KIT_VERSION.as_bytes();
-    for version in ["1.0.0", "1.1.0", "1.0.1"] {
-        let packet = packet_with_replaced_bytes(expected, version.as_bytes());
-
-        let result = PerceptionResult::decode(&packet);
-
-        assert!(result.is_ok());
-    }
-}
-
-#[test]
-fn decode_rejects_sdk_v1_name_mismatch() {
-    let sdk_name = open_perception_kit::OPEN_PERCEPTION_KIT_NAME.as_bytes();
-    let packet = packet_with_replaced_bytes(sdk_name, b"open_perception_kix");
-
-    let result = PerceptionResult::decode(&packet);
-
-    assert!(matches!(
-        result,
-        Err(PerceptionResultError::UnexpectedProducer { .. })
-    ));
-}
-
-#[test]
-fn decode_rejects_sdk_v1_version_mismatch() {
-    let sdk_version = open_perception_kit::OPEN_PERCEPTION_KIT_VERSION.as_bytes();
-    let packet = packet_with_replaced_bytes(sdk_version, b"2.0.0");
-
-    let result = PerceptionResult::decode(&packet);
-
-    assert!(matches!(
-        result,
-        Err(PerceptionResultError::UnsupportedProducerVersion { .. })
-    ));
-}
-
-fn packet_with_replaced_bytes(old: &[u8], new: &[u8]) -> Vec<u8> {
-    let mut packet = Envelope::new().serialize();
-    let offset = packet.windows(old.len()).position(|bytes| bytes == old);
-    let offset = offset.expect("missing producer SDK bytes");
-    packet[offset..offset + old.len()].copy_from_slice(new);
-    packet
-}
 
 fn decode_boxes(payload: opk::BoxDetectionsT) -> BoxDetections {
     let mut envelope = Envelope::new();

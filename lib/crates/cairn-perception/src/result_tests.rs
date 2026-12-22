@@ -169,6 +169,16 @@ fn decode_exposes_all_result_families() {
 }
 
 #[test]
+fn decode_accepts_exact_and_same_major_sdk_versions() {
+    let expected = open_perception_kit::OPEN_PERCEPTION_KIT_VERSION;
+    for version in [expected, "1.0.0", "1.1.0", "1.0.1"] {
+        let mut packet = Envelope::new().serialize();
+        replace_once(&mut packet, expected.as_bytes(), version.as_bytes());
+        PerceptionResult::decode(&packet).expect("compatible SDK version should decode");
+    }
+}
+
+#[test]
 fn decode_returns_typed_identity_errors_with_exact_packet() {
     let external = external_key("com.arm.cairn.test.external");
     let mut envelope = Envelope::new();
