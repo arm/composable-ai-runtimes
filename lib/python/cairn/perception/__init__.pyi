@@ -42,14 +42,11 @@ __all__ = [
     "GazeMeasurement",
     "GazeMeasurements",
     "ImageSpace",
-    "IncompatibleProducerSchemaError",
     "InstanceSegmentationMask",
     "InstanceSegmentationMasks",
     "InvalidEnvelopeError",
     "LayerInfo",
     "MalformedKnownPayload",
-    "MalformedProducerIdentityError",
-    "MissingProducerIdentityError",
     "ObjectEmbedding",
     "ObjectEmbeddings",
     "ObjectMetadata",
@@ -655,12 +652,6 @@ class ImageSpace:
     @property
     def extent_height(self) -> builtins.float: ...
 
-class IncompatibleProducerSchemaError(ProducerIdentityError):
-    r"""
-    Raised when the producer schema set differs from the supported schema set.
-    """
-    ...
-
 @typing.final
 class InstanceSegmentationMask:
     r"""
@@ -771,18 +762,6 @@ class MalformedKnownPayload:
         r"""
         Diagnostic from the registered payload decoder.
         """
-
-class MalformedProducerIdentityError(ProducerIdentityError):
-    r"""
-    Raised when a producer identity field is malformed.
-    """
-    ...
-
-class MissingProducerIdentityError(ProducerIdentityError):
-    r"""
-    Raised when required producer identity fields are missing.
-    """
-    ...
 
 @typing.final
 class ObjectEmbedding:

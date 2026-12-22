@@ -85,7 +85,7 @@ uv run perception_service
 | `CAIRN_BIND_HOST` | `0.0.0.0` | Default for `--host`. |
 | `CAIRN_REDIS_URL` | `redis://messaging-service:6379/0` | Default for `--redis-url`. |
 | `LOG_LEVEL` | `INFO` | Logging level on stderr. |
-| `OPK_MODEL_SCHEMA_PATH` | `/opt/opk/share/opk/schemas/json/v1` | Packaged image's default for `--model-schema-path`. |
+| `OPK_MODEL_SCHEMA_PATH` | `/opt/opk/share/opk/schemas/json/v2` | Packaged image's default for `--model-schema-path`. |
 | `CAIRN_RESULTS_SAMPLE_WAIT_MS` | `2000` | Adapter sample wait (0–60000 ms), separate from the SDK deadline. |
 | `CAIRN_RESULTS_MAX_CLIENTS` | `1` | Clients per endpoint (1–16). |
 | `CAIRN_RESULTS_ACTIVE_REQUESTS_PER_CLIENT` | `1` | Pending requests per client (1–16); sample reads remain serial. |

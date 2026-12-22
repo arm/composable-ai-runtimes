@@ -96,18 +96,6 @@ define_error!(
     ]
 );
 define_error!(
-    MissingProducerIdentityError,
-    ProducerIdentityError,
-    "Raised when required producer identity fields are missing.",
-    []
-);
-define_error!(
-    MalformedProducerIdentityError,
-    ProducerIdentityError,
-    "Raised when a producer identity field is malformed.",
-    []
-);
-define_error!(
     UnexpectedProducerError,
     ProducerIdentityError,
     "Raised when a packet was produced by an unexpected SDK.",
@@ -117,12 +105,6 @@ define_error!(
     UnsupportedProducerVersionError,
     ProducerIdentityError,
     "Raised when the producer uses an unsupported Perception SDK version.",
-    []
-);
-define_error!(
-    IncompatibleProducerSchemaError,
-    ProducerIdentityError,
-    "Raised when the producer schema set differs from the supported schema set.",
     []
 );
 define_error!(
@@ -319,20 +301,11 @@ fn result_error(py: Python<'_>, error: model::PerceptionResultError) -> PyResult
         model::PerceptionResultError::InvalidEnvelope { .. } => {
             InvalidEnvelopeError::new_err(message)
         }
-        model::PerceptionResultError::MissingProducerIdentity { .. } => {
-            MissingProducerIdentityError::new_err(message)
-        }
-        model::PerceptionResultError::MalformedProducerIdentity { .. } => {
-            MalformedProducerIdentityError::new_err(message)
-        }
         model::PerceptionResultError::UnexpectedProducer { .. } => {
             UnexpectedProducerError::new_err(message)
         }
         model::PerceptionResultError::UnsupportedProducerVersion { .. } => {
             UnsupportedProducerVersionError::new_err(message)
-        }
-        model::PerceptionResultError::IncompatibleProducerSchema { .. } => {
-            IncompatibleProducerSchemaError::new_err(message)
         }
         model::PerceptionResultError::UnsupportedPayloadSchemaVersion {
             payload_type,
@@ -408,24 +381,12 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module.py().get_type::<ProducerIdentityError>(),
     )?;
     module.add(
-        "MissingProducerIdentityError",
-        module.py().get_type::<MissingProducerIdentityError>(),
-    )?;
-    module.add(
-        "MalformedProducerIdentityError",
-        module.py().get_type::<MalformedProducerIdentityError>(),
-    )?;
-    module.add(
         "UnexpectedProducerError",
         module.py().get_type::<UnexpectedProducerError>(),
     )?;
     module.add(
         "UnsupportedProducerVersionError",
         module.py().get_type::<UnsupportedProducerVersionError>(),
-    )?;
-    module.add(
-        "IncompatibleProducerSchemaError",
-        module.py().get_type::<IncompatibleProducerSchemaError>(),
     )?;
     module.add(
         "UnsupportedPayloadSchemaVersionError",

@@ -228,16 +228,6 @@ pub enum PerceptionResultError {
         /// Exact packet supplied to the decoder.
         packet: Vec<u8>,
     },
-    /// Required producer identity fields are absent.
-    MissingProducerIdentity {
-        /// Packet and producer metadata available at the point of failure.
-        context: DecodedEnvelopeContext,
-    },
-    /// A producer identity field has invalid syntax.
-    MalformedProducerIdentity {
-        /// Packet and producer metadata available at the point of failure.
-        context: DecodedEnvelopeContext,
-    },
     /// The packet was produced by another SDK.
     UnexpectedProducer {
         /// Packet and producer metadata available at the point of failure.
@@ -245,11 +235,6 @@ pub enum PerceptionResultError {
     },
     /// The packet was produced by an unsupported SDK version.
     UnsupportedProducerVersion {
-        /// Packet and producer metadata available at the point of failure.
-        context: DecodedEnvelopeContext,
-    },
-    /// The packet's schema digest differs from the installed SDK.
-    IncompatibleProducerSchema {
         /// Packet and producer metadata available at the point of failure.
         context: DecodedEnvelopeContext,
     },
@@ -273,11 +258,8 @@ impl PerceptionResultError {
     pub fn decoded_envelope_context(&self) -> Option<&DecodedEnvelopeContext> {
         match self {
             Self::InvalidEnvelope { .. } => None,
-            Self::MissingProducerIdentity { context }
-            | Self::MalformedProducerIdentity { context }
-            | Self::UnexpectedProducer { context }
+            Self::UnexpectedProducer { context }
             | Self::UnsupportedProducerVersion { context }
-            | Self::IncompatibleProducerSchema { context }
             | Self::UnsupportedPayloadSchemaVersion { context, .. } => Some(context),
         }
     }
@@ -300,15 +282,6 @@ impl std::fmt::Display for PerceptionResultError {
             Self::InvalidEnvelope { detail, .. } => {
                 write!(formatter, "invalid Perception result envelope: {detail}")
             }
-            Self::MissingProducerIdentity { .. } => {
-                formatter.write_str("Perception result producer identity is missing")
-            }
-            Self::MalformedProducerIdentity { context } => write!(
-                formatter,
-                "malformed Perception result producer identity: sdk={:?} version={:?}",
-                Some(context.received_sdk_name()),
-                Some(context.received_sdk_version())
-            ),
             Self::UnexpectedProducer { context } => write!(
                 formatter,
                 "unexpected Perception result producer {:?}; expected {:?}",
@@ -321,9 +294,6 @@ impl std::fmt::Display for PerceptionResultError {
                 context.received_sdk_version(),
                 open_perception_kit::OPEN_PERCEPTION_KIT_VERSION
             ),
-            Self::IncompatibleProducerSchema { .. } => {
-                formatter.write_str("incompatible Perception producer schema")
-            }
             Self::UnsupportedPayloadSchemaVersion {
                 payload_type,
                 schema_major,
