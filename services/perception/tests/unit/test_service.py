@@ -56,6 +56,7 @@ from perception_service.workflow.stages.source import CameraSourceDefinition
 from tests.helpers import MODEL_VALIDATOR
 
 if TYPE_CHECKING:
+    from perception_service.gstreamer.result_server import PerceptionResultServer
     from perception_service.gstreamer.runtime import GStreamerRuntime
 
 pytestmark = pytest.mark.unit
@@ -233,6 +234,7 @@ def running_perception_stub(
     *,
     validate_models: bool = False,
     result_router: OpkResultRouter | None = None,
+    result_server: "PerceptionResultServer | None" = None,
     endpoint_pool: OpkCommEndpointPool | None = None,
     lifecycle: LifecyclePublisher | None = None,
     max_workers: int = 1,
@@ -260,7 +262,7 @@ def running_perception_stub(
             result_router,
             endpoint_pool,
             lifecycle,
-            MagicMock(),
+            result_server if result_server is not None else MagicMock(),
         ),
         server,
     )
@@ -277,11 +279,19 @@ def running_perception_stub(
 
 
 @pytest.fixture
+def result_server() -> MagicMock:
+    return MagicMock()
+
+
+@pytest.fixture
 def perception_stub(
     pipeline_runtime: PipelineRuntimeStub,
+    result_server: MagicMock,
 ) -> Iterator[perception_pb2_grpc.PerceptionServiceStub]:
     with running_perception_stub(
-        pipeline_runtime, ModelRegistry([], MODEL_VALIDATOR)
+        pipeline_runtime,
+        ModelRegistry([], MODEL_VALIDATOR),
+        result_server=result_server,
     ) as stub:
         yield stub
 
@@ -549,6 +559,22 @@ def test_deploy_workflow_starts_compiled_pipeline(
     )
 
 
+def test_deploy_opens_result_endpoint_with_session_reader(
+    perception_stub: perception_pb2_grpc.PerceptionServiceStub,
+    pipeline_runtime: PipelineRuntimeStub,
+    result_server: MagicMock,
+) -> None:
+    response = perception_stub.DeployWorkflow(
+        perception_pb2.DeployWorkflowRequest(workflow=workflow()), timeout=1
+    )
+
+    session_id = response.accepted.session.id
+    pipeline_runtime.get_result_reader.assert_called_once_with(session_id)
+    result_server.open_session.assert_called_once_with(
+        session_id, pipeline_runtime.get_result_reader.return_value
+    )
+
+
 def test_deploy_invalid_workflow_does_not_start_pipeline(
     perception_stub: perception_pb2_grpc.PerceptionServiceStub,
     pipeline_runtime: PipelineRuntimeStub,
@@ -775,6 +801,46 @@ def test_failed_startup_cleanup_retains_endpoint_until_retry(
     assert capacity_error.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
     assert recovered.WhichOneof("outcome") == "accepted"
 
+
+
+def test_stop_closes_the_session_result_endpoint(
+    perception_stub: perception_pb2_grpc.PerceptionServiceStub,
+    result_server: MagicMock,
+) -> None:
+    response = perception_stub.DeployWorkflow(
+        perception_pb2.DeployWorkflowRequest(workflow=workflow()), timeout=1
+    )
+    session_id = response.accepted.session.id
+
+    perception_stub.StopSession(
+        perception_pb2.StopSessionRequest(session_id=session_id), timeout=1
+    )
+
+    result_server.close_session.assert_called_once_with(session_id)
+
+
+def test_endpoint_stop_failure_reports_incomplete_shutdown(
+    perception_stub: perception_pb2_grpc.PerceptionServiceStub,
+    result_server: MagicMock,
+) -> None:
+    response = perception_stub.DeployWorkflow(
+        perception_pb2.DeployWorkflowRequest(workflow=workflow()), timeout=1
+    )
+    session_id = response.accepted.session.id
+    result_server.close_session.side_effect = RuntimeError("worker did not stop")
+
+    with pytest.raises(grpc.RpcError) as error:
+        perception_stub.StopSession(
+            perception_pb2.StopSessionRequest(session_id=session_id), timeout=1
+        )
+
+    assert isinstance(error.value, grpc.Call)
+    assert "pipeline may still be running" in error.value.details()
+
+    snapshot = perception_stub.GetSessionSnapshot(
+        perception_pb2.GetSessionRequest(session_id=session_id), timeout=1
+    )
+    assert snapshot.status.state == perception_pb2.SESSION_STATE_FAILED
 
 
 def test_stop_session_returns_minimal_session(

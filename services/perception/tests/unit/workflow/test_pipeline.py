@@ -12,6 +12,9 @@ from perception_service.workflow.pipeline import (
     PipelineConstructionError,
     workflow_publishes_events,
 )
+from perception_service.workflow.stages.inference_result_export import (
+    InferenceResultExportStageDefinition,
+)
 from perception_service.workflow.stages.opk_comm import OpkCommStageDefinition
 from perception_service.workflow.stages.opk_performance import (
     OpkPerformanceStageDefinition,
@@ -127,6 +130,13 @@ def test_construct_pipeline_adds_each_registered_extension_once() -> None:
 
     assert compiled.description.count("opkperformance") == 1
     assert compiled.description.count("opkcomm") == 1
+    assert (
+        sum(
+            isinstance(stage, InferenceResultExportStageDefinition)
+            for stage in pipeline.stages
+        )
+        == 1
+    )
 
 
 def test_result_output_uses_reserved_endpoint() -> None:

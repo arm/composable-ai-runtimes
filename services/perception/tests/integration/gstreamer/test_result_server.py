@@ -32,6 +32,12 @@ from perception_service.gstreamer.result_server import (
     PerceptionResultSettings,
 )
 
+from perception_service.pipeline_manager import PipelineEvent
+from perception_service.pipeline_resources import pipeline_resources
+from perception_service.pipeline_types import PipelineState
+
+from .test_result_reader import PIPELINE
+
 pytestmark = pytest.mark.integration
 _RESULT_ENV = (
     "CAIRN_RESULTS_SAMPLE_WAIT_MS",
@@ -128,6 +134,54 @@ def test_invalid_setting(
     monkeypatch.setenv(name, value)
     with pytest.raises(ValueError, match=name):
         PerceptionResultSettings.from_env()
+
+
+def test_live_pipeline_returns_not_ready_before_first_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CAIRN_RESULTS_MAX_REPLY_MIB", "1")
+    monkeypatch.setenv("CAIRN_RESULTS_SAMPLE_WAIT_MS", "0")
+    session_id = uuid4().hex
+
+    with pipeline_resources() as (manager, server):
+        manager.start_pipeline(session_id, PIPELINE)
+        server.open_session(session_id, manager.get_result_reader(session_id))
+
+        with (
+            open_client(session_id) as client,
+            request_and_retain_response(client) as response,
+        ):
+            reply = PerceptionInferenceResult.GetRootAs(
+                response.payload().as_memory_view().cast("B")
+            )
+            assert reply.Status() == ReplyStatus.NotReady
+
+
+def test_result_worker_failure_sets_pipeline_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    port = Mock()
+    port.receive.side_effect = iox.ReceiveError("receive failed")
+    monkeypatch.setattr(result_server, "_create_server", Mock(return_value=port))
+    session_id = uuid4().hex
+
+    reported = Event()
+
+    def on_event(event: PipelineEvent) -> None:
+        if event.snapshot.status.state == PipelineState.FAILED:
+            reported.set()
+
+    with pipeline_resources() as (manager, server):
+        manager.start_pipeline(session_id, PIPELINE)
+        manager.subscribe(on_event)
+
+        server.open_session(session_id, manager.get_result_reader(session_id))
+        assert reported.wait(3)
+
+        snapshot = manager.get_pipeline(session_id)
+        assert snapshot is not None
+        assert snapshot.status.state == PipelineState.FAILED
+        assert snapshot.status.message == "result endpoint receive failed"
 
 
 def test_worker_start_failure_releases_session_name(
