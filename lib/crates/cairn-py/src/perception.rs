@@ -14,8 +14,6 @@ use cairn::perception::{
     ValidationIssue as RustValidationIssue, ValidationResult as RustValidationResult,
     ValidationSeverity,
 };
-#[cfg(feature = "perception-results")]
-use pyo3::exceptions::PyValueError;
 use pyo3::exceptions::{PyException, PyTypeError};
 use pyo3::types::{PyAnyMethods, PyDict, PyList, PyModule, PyModuleMethods, PyTuple};
 use pyo3::{Bound, Py, PyAny, PyErr, PyResult, Python, pyclass, pymethods};
@@ -447,17 +445,14 @@ pub struct PyPerceptionSession(RustPerceptionSession);
 #[gen_stub_pymethods]
 #[pymethods]
 impl PyPerceptionSession {
-    /// Request a frame through an async context manager.
-    /// Requires a service that supports shared-memory frame access.
-    /// Frames are included by default.
-    /// Passing ``include_frame=False`` raises ``ValueError``.
+    /// Request one perception sample through an async context manager.
+    /// Requires a service that supports shared-memory sample access.
+    /// A frame is requested by default. Pass ``include_frame=False`` to
+    /// request inference results without a frame.
     #[cfg(feature = "perception-results")]
     #[gen_stub(override_return_type(type_repr = "ResultRequest"))]
     #[pyo3(signature = (*, include_frame=true, timeout=2.0))]
     fn get_result(&self, include_frame: bool, timeout: f64) -> PyResult<PyResultRequest> {
-        if !include_frame {
-            return Err(PyValueError::new_err("include_frame must be true"));
-        }
         let timeout = timeout_duration(timeout)?;
         Ok(PyResultRequest::new(self.0.clone(), include_frame, timeout))
     }

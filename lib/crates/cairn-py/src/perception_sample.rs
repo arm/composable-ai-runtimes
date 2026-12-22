@@ -9,7 +9,7 @@ use crate::perception_result::PyPerceptionResult;
 
 #[cfg(feature = "perception-results")]
 use {
-    crate::perception::{PerceptionError, perception_error},
+    crate::perception::perception_error,
     bytes::Bytes,
     cairn::perception::{PerceptionFrame, PerceptionSession, result::PerceptionResult},
     numpy::{PyArrayMethods, get_array_module, ndarray::ArrayView3},
@@ -80,13 +80,14 @@ impl PyPerceptionSample {
 #[pymethods]
 impl PyPerceptionSample {
     /// One decoded ``PerceptionResult``, which can contain multiple entries.
-    /// The current frame-only service sets ``sample.result`` to ``None``.
+    /// Returns ``None`` if the service omitted the result packet.
     #[getter]
     fn result(&self, py: Python<'_>) -> Option<Py<PyPerceptionResult>> {
         self.result.as_ref().map(|result| result.clone_ref(py))
     }
 
-    /// Read-only NumPy ``uint8`` array with shape ``(height, width, channels)``.
+    /// Read-only NumPy ``uint8`` array with shape ``(height, width, channels)``,
+    /// or ``None`` if the service omitted the frame.
     /// Exiting the ``async with`` block sets ``sample.frame`` to ``None``, even on error.
     /// A retained array or slice stays valid and holds the transport buffer,
     /// which can prevent delivery of new frames. To release the buffer and keep
@@ -96,7 +97,8 @@ impl PyPerceptionSample {
         self.frame.as_ref().map(|frame| frame.clone_ref(py))
     }
 
-    /// Pixel format of the original frame (BGRA, RGBA, RGB, BGR, or GRAY).
+    /// Pixel format of the original frame (BGRA, RGBA, RGB, BGR, or GRAY),
+    /// or ``None`` if the service omitted the frame.
     #[getter]
     fn pixel_format(&self) -> Option<&str> {
         self.pixel_format.as_deref()
@@ -111,9 +113,8 @@ struct PendingRequest {
 }
 
 /// Single-use async context manager that yields one ``PerceptionSample``.
-/// On sessions that support frame access, use
-/// ``async with session.get_result() as sample:``. Frames are included by
-/// default. Passing ``include_frame=False`` raises ``ValueError``.
+/// Use ``async with session.get_result() as sample:`` to request a frame
+/// alongside the results, or pass ``include_frame=False`` for results alone.
 /// Acquisition and the timeout (2.0 seconds by default) start on context entry.
 #[cfg(feature = "perception-results")]
 #[gen_stub_pyclass]
@@ -159,13 +160,10 @@ impl PyResultRequest {
                 .get_result(pending.include_frame, pending.timeout)
                 .await
                 .map_err(perception_error)?;
-            let frame = response
-                .frame
-                .ok_or_else(|| PerceptionError::new_err("perception response omitted the frame"))?;
             Python::attach(|py| {
                 let sample = Py::new(
                     py,
-                    PyPerceptionSample::new(py, response.results, Some(frame))?,
+                    PyPerceptionSample::new(py, response.results, response.frame)?,
                 )?;
                 let weak = PyWeakrefReference::new(sample.bind(py).as_any())?.unbind();
                 request.try_borrow_mut(py)?.sample = Some(weak);

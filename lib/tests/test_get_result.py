@@ -47,6 +47,20 @@ async def deployed_session(endpoint: str) -> AsyncIterator[PerceptionSession]:
         await session.stop()
 
 
+def test_get_result_without_frame(perception_stack: tuple[str, str]) -> None:
+    endpoint, _ = perception_stack
+
+    async def run() -> None:
+        async with (
+            deployed_session(endpoint) as session,
+            session.get_result(include_frame=False, timeout=30) as sample,
+        ):
+            assert sample.frame is None
+            assert sample.pixel_format is None
+
+    asyncio.run(run())
+
+
 def test_get_result_with_frame(perception_stack: tuple[str, str]) -> None:
     endpoint, _ = perception_stack
 
@@ -55,7 +69,6 @@ def test_get_result_with_frame(perception_stack: tuple[str, str]) -> None:
             deployed_session(endpoint) as session,
             session.get_result(include_frame=True, timeout=30) as sample,
         ):
-            assert sample.result is None
             frame = sample.frame
             assert isinstance(frame, np.ndarray)
             assert frame.dtype == np.uint8
