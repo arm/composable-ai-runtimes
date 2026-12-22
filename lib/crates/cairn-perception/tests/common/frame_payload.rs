@@ -14,40 +14,36 @@ use inference_result_generated::perception_service::generated::inference_result:
 pub use inference_result_generated::perception_service::generated::inference_result::v_1::PixelFormat;
 pub use inference_result_generated::perception_service::generated::inference_result::v_1::ReplyStatus;
 
-pub fn frame_payload(width: u32, height: u32, format: PixelFormat, bytes: &[u8]) -> Vec<u8> {
-    let mut builder = flatbuffers::FlatBufferBuilder::new();
-    let data = builder.create_vector(bytes);
-    let frame = Frame::create(
-        &mut builder,
-        &FrameArgs {
-            format,
-            width,
-            height,
-            data: Some(data),
-        },
-    );
-    let sample = SampleInfo::create(&mut builder, &SampleInfoArgs { pts_ns: Some(0) });
-    let response = PerceptionInferenceResult::create(
-        &mut builder,
-        &PerceptionInferenceResultArgs {
-            status: ReplyStatus::Ok,
-            sample: Some(sample),
-            frame: Some(frame),
-            ..Default::default()
-        },
-    );
-    builder.finish(response, None);
-    builder.finished_data().to_vec()
+pub struct MockFramePayload<'a> {
+    pub width: u32,
+    pub height: u32,
+    pub format: PixelFormat,
+    pub bytes: &'a [u8],
 }
 
-pub fn payload_without_frame() -> Vec<u8> {
+pub fn payload(frame: Option<MockFramePayload<'_>>, opk_result_packet: Option<&[u8]>) -> Vec<u8> {
     let mut builder = flatbuffers::FlatBufferBuilder::new();
+    let frame = frame.map(|frame| {
+        let data = builder.create_vector(frame.bytes);
+        Frame::create(
+            &mut builder,
+            &FrameArgs {
+                format: frame.format,
+                width: frame.width,
+                height: frame.height,
+                data: Some(data),
+            },
+        )
+    });
+    let packet = opk_result_packet.map(|bytes| builder.create_vector(bytes));
     let sample = SampleInfo::create(&mut builder, &SampleInfoArgs { pts_ns: Some(0) });
     let response = PerceptionInferenceResult::create(
         &mut builder,
         &PerceptionInferenceResultArgs {
             status: ReplyStatus::Ok,
             sample: Some(sample),
+            opk_result_packet: packet,
+            frame,
             ..Default::default()
         },
     );

@@ -28,30 +28,20 @@ impl PerceptionResponse {
                 result.error_message().unwrap_or_default()
             )));
         }
-        let Some(frame) = result.frame() else {
-            return Ok(Self {
-                results: None,
-                frame: None,
-            });
+        let results = result
+            .opk_result_packet()
+            .map(|packet| PerceptionResult::decode(packet.bytes()))
+            .transpose()
+            .map_err(|error| PerceptionError::InvalidResponse(error.to_string()))?;
+        let frame = match result.frame() {
+            Some(frame) => {
+                let channels = channels_for_format(frame.format())?;
+                validate_frame_size(frame, channels)?;
+                Some(PerceptionFrame { response })
+            }
+            None => None,
         };
-        let channels = channels_for_format(frame.format())?;
-        let expected_size = u64::from(frame.width())
-            .checked_mul(u64::from(frame.height()))
-            .and_then(|pixels| pixels.checked_mul(u64::from(channels)))
-            .and_then(|bytes| usize::try_from(bytes).ok());
-        if expected_size != Some(frame.data().len()) {
-            return Err(PerceptionError::InvalidResponse(format!(
-                "frame byte length mismatch: {}x{} {:?} with {} bytes",
-                frame.width(),
-                frame.height(),
-                frame.format(),
-                frame.data().len()
-            )));
-        }
-        Ok(Self {
-            results: None,
-            frame: Some(PerceptionFrame { response }),
-        })
+        Ok(Self { results, frame })
     }
 }
 
@@ -111,6 +101,26 @@ impl AsRef<[u8]> for PerceptionFrame {
     fn as_ref(&self) -> &[u8] {
         self.bytes()
     }
+}
+
+fn validate_frame_size(
+    frame: crate::perception_inference_result::Frame<'_>,
+    channels: u32,
+) -> Result<(), PerceptionError> {
+    let expected_size = u64::from(frame.width())
+        .checked_mul(u64::from(frame.height()))
+        .and_then(|pixels| pixels.checked_mul(u64::from(channels)))
+        .and_then(|bytes| usize::try_from(bytes).ok());
+    if expected_size != Some(frame.data().len()) {
+        return Err(PerceptionError::InvalidResponse(format!(
+            "frame byte length mismatch: {}x{} {:?} with {} bytes",
+            frame.width(),
+            frame.height(),
+            frame.format(),
+            frame.data().len()
+        )));
+    }
+    Ok(())
 }
 
 fn channels_for_format(format: PixelFormat) -> Result<u32, PerceptionError> {

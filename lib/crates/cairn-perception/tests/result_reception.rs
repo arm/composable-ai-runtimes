@@ -16,8 +16,7 @@ mod perception {
 use cairn_perception::PerceptionError;
 use common::iceoryx_server::{MockIceoryxServer, MockResponse};
 use common::{
-    PixelFormat, ReplyStatus, connect_test_session, error_payload, frame_payload,
-    payload_without_frame,
+    MockFramePayload, PixelFormat, ReplyStatus, connect_test_session, error_payload, payload,
 };
 use std::time::Duration;
 
@@ -25,7 +24,15 @@ use std::time::Duration;
 async fn receives_frame_bytes() {
     let session_id = "8c5cf176-92ef-4c2a-a635-f315359ec430";
     let expected = [10, 20, 30, 40, 50, 60];
-    let payload = frame_payload(2, 1, PixelFormat::RGB8, &expected);
+    let payload = payload(
+        Some(MockFramePayload {
+            width: 2,
+            height: 1,
+            format: PixelFormat::RGB8,
+            bytes: &expected,
+        }),
+        None,
+    );
     let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
 
@@ -44,7 +51,15 @@ async fn receives_frame_bytes() {
 #[tokio::test]
 async fn receives_frame_dimensions() {
     let session_id = "684c99a2-f15b-42b0-823e-710c172acb5a";
-    let payload = frame_payload(3, 2, PixelFormat::Gray8, &[10, 20, 30, 40, 50, 60]);
+    let payload = payload(
+        Some(MockFramePayload {
+            width: 3,
+            height: 2,
+            format: PixelFormat::Gray8,
+            bytes: &[10, 20, 30, 40, 50, 60],
+        }),
+        None,
+    );
     let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
 
@@ -64,7 +79,15 @@ async fn receives_frame_dimensions() {
 #[tokio::test]
 async fn receives_frame_pixel_format() {
     let session_id = "fac282e8-538d-4a52-9f91-ad6b9dca0cf3";
-    let payload = frame_payload(1, 1, PixelFormat::BGR8, &[10, 20, 30]);
+    let payload = payload(
+        Some(MockFramePayload {
+            width: 1,
+            height: 1,
+            format: PixelFormat::BGR8,
+            bytes: &[10, 20, 30],
+        }),
+        None,
+    );
     let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
 
@@ -85,8 +108,24 @@ async fn retained_frame_remains_readable_after_next_response() {
     let session_id = "1729b36c-9cf1-40cd-b623-4dfc9fb0f93a";
     let first_bytes = [10, 20, 30];
     let second_bytes = [40, 50, 60];
-    let first_payload = frame_payload(1, 1, PixelFormat::RGB8, &first_bytes);
-    let second_payload = frame_payload(1, 1, PixelFormat::RGB8, &second_bytes);
+    let first_payload = payload(
+        Some(MockFramePayload {
+            width: 1,
+            height: 1,
+            format: PixelFormat::RGB8,
+            bytes: &first_bytes,
+        }),
+        None,
+    );
+    let second_payload = payload(
+        Some(MockFramePayload {
+            width: 1,
+            height: 1,
+            format: PixelFormat::RGB8,
+            bytes: &second_bytes,
+        }),
+        None,
+    );
     let iceoryx_server = MockIceoryxServer::start(
         session_id,
         &[
@@ -121,7 +160,7 @@ async fn retained_frame_remains_readable_after_next_response() {
 #[tokio::test]
 async fn returns_none_when_response_has_no_frame() {
     let session_id = "4026c251-b831-41d4-8622-ab8edf2c7485";
-    let payload = payload_without_frame();
+    let payload = payload(None, None);
     let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
 
@@ -131,6 +170,92 @@ async fn returns_none_when_response_has_no_frame() {
         .expect("result request failed");
 
     assert!(response.frame.is_none());
+
+    iceoryx_server.finish().await;
+    grpc_server.stop().await;
+}
+
+#[tokio::test]
+async fn returns_none_when_result_packet_is_absent() {
+    let session_id = "d10aad9a-c944-4cb4-b70d-f1759b23d943";
+    let payload = payload(None, None);
+    let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
+    let (session, grpc_server) = connect_test_session(session_id).await;
+
+    let response = session
+        .get_result(false, Duration::from_secs(2))
+        .await
+        .expect("result request failed");
+
+    assert!(response.results.is_none());
+
+    iceoryx_server.finish().await;
+    grpc_server.stop().await;
+}
+
+#[tokio::test]
+async fn rejects_malformed_result_packet() {
+    let session_id = "bf4bceea-141d-4d7d-bf06-c395927d2481";
+    let payload = payload(None, Some(&[0xff, 0x13, 0x37, 0xde, 0xad, 0xbe, 0xef]));
+    let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
+    let (session, grpc_server) = connect_test_session(session_id).await;
+
+    let response = session.get_result(false, Duration::from_secs(2)).await;
+
+    assert!(matches!(response, Err(PerceptionError::InvalidResponse(_))));
+
+    iceoryx_server.finish().await;
+    grpc_server.stop().await;
+}
+
+#[tokio::test]
+async fn receives_result_packet() {
+    let session_id = "17d34ac3-5b7c-4830-b27a-9eeb98c2440d";
+    let packet = common::box_detection_result(0.875);
+    let payload = payload(None, Some(&packet));
+    let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
+    let (session, grpc_server) = connect_test_session(session_id).await;
+
+    let response = session
+        .get_result(false, Duration::from_secs(2))
+        .await
+        .expect("result request failed");
+
+    let entries = response.results.unwrap().into_entries();
+    let [cairn_perception::PerceptionPayload::BoxDetections(decoded)] = entries.as_slice() else {
+        panic!("expected one box detection payload");
+    };
+    assert_eq!(decoded.detections.as_ref().unwrap()[0].confidence, 0.875);
+
+    iceoryx_server.finish().await;
+    grpc_server.stop().await;
+}
+
+#[tokio::test]
+async fn receives_frame_and_result_together() {
+    let session_id = "be2d5023-87c4-4c05-b7dd-cad6416c058f";
+    let frame = MockFramePayload {
+        width: 1,
+        height: 1,
+        format: PixelFormat::RGB8,
+        bytes: &[10, 20, 30],
+    };
+    let packet = common::box_detection_result(0.875);
+    let payload = payload(Some(frame), Some(&packet));
+    let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
+    let (session, grpc_server) = connect_test_session(session_id).await;
+
+    let response = session
+        .get_result(true, Duration::from_secs(2))
+        .await
+        .expect("result request failed");
+
+    assert_eq!(response.frame.unwrap().bytes(), &[10, 20, 30]);
+    let entries = response.results.unwrap().into_entries();
+    let [cairn_perception::PerceptionPayload::BoxDetections(decoded)] = entries.as_slice() else {
+        panic!("expected one box detection payload");
+    };
+    assert_eq!(decoded.detections.as_ref().unwrap()[0].confidence, 0.875);
 
     iceoryx_server.finish().await;
     grpc_server.stop().await;
@@ -177,7 +302,15 @@ async fn rejects_response_with_root_offset_out_of_bounds() {
 #[tokio::test]
 async fn rejects_frame_with_unrecognized_pixel_format() {
     let session_id = "724dff78-ad95-48c9-a4da-dcd52dd1d368";
-    let payload = frame_payload(1, 1, PixelFormat(255), &[10, 20, 30]);
+    let payload = payload(
+        Some(MockFramePayload {
+            width: 1,
+            height: 1,
+            format: PixelFormat(255),
+            bytes: &[10, 20, 30],
+        }),
+        None,
+    );
     let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
 
@@ -199,7 +332,15 @@ async fn rejects_frame_with_unrecognized_pixel_format() {
 #[tokio::test]
 async fn rejects_frame_with_too_few_bytes() {
     let session_id = "9c1b832e-8d13-4b05-9e81-570203f09d35";
-    let payload = frame_payload(1, 1, PixelFormat::RGB8, &[10, 20]);
+    let payload = payload(
+        Some(MockFramePayload {
+            width: 1,
+            height: 1,
+            format: PixelFormat::RGB8,
+            bytes: &[10, 20],
+        }),
+        None,
+    );
     let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
 
@@ -218,7 +359,15 @@ async fn rejects_frame_with_too_few_bytes() {
 #[tokio::test]
 async fn rejects_frame_with_too_many_bytes() {
     let session_id = "a69da0a8-72bf-4721-9cb0-b17ed041f83b";
-    let payload = frame_payload(1, 1, PixelFormat::RGB8, &[10, 20, 30, 40]);
+    let payload = payload(
+        Some(MockFramePayload {
+            width: 1,
+            height: 1,
+            format: PixelFormat::RGB8,
+            bytes: &[10, 20, 30, 40],
+        }),
+        None,
+    );
     let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
 
@@ -237,7 +386,15 @@ async fn rejects_frame_with_too_many_bytes() {
 #[tokio::test]
 async fn rejects_frame_dimensions_that_overflow() {
     let session_id = "bb1f04cf-26cd-4724-8c94-d763af73cb10";
-    let payload = frame_payload(u32::MAX, u32::MAX, PixelFormat::RGBA8, &[10, 20, 30, 40]);
+    let payload = payload(
+        Some(MockFramePayload {
+            width: u32::MAX,
+            height: u32::MAX,
+            format: PixelFormat::RGBA8,
+            bytes: &[10, 20, 30, 40],
+        }),
+        None,
+    );
     let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
 
@@ -305,7 +462,13 @@ async fn times_out_when_server_does_not_respond() {
 async fn can_receive_frame_after_previous_request_times_out() {
     let session_id = "f195ec9c-bca0-454d-a8e4-10fd26c3617a";
     let expected = [10, 20, 30];
-    let payload = frame_payload(1, 1, PixelFormat::RGB8, &expected);
+    let frame = MockFramePayload {
+        width: 1,
+        height: 1,
+        format: PixelFormat::RGB8,
+        bytes: &expected,
+    };
+    let payload = payload(Some(frame), None);
     let iceoryx_server = MockIceoryxServer::start(
         session_id,
         &[MockResponse::NoResponse, MockResponse::Payload(payload)],
@@ -341,8 +504,8 @@ async fn can_receive_frame_after_previous_request_times_out() {
 async fn forwards_include_frame() {
     let session_id = "3531631a-7d19-428f-bcaf-c8bb9e5d80ce";
     let responses = [
-        MockResponse::Payload(payload_without_frame()),
-        MockResponse::Payload(payload_without_frame()),
+        MockResponse::Payload(payload(None, None)),
+        MockResponse::Payload(payload(None, None)),
     ];
     let iceoryx_server = MockIceoryxServer::start(session_id, &responses);
     let (session, grpc_server) = connect_test_session(session_id).await;
