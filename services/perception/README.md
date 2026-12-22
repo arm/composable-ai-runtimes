@@ -96,6 +96,10 @@ uv run perception_service
 sessions can run. Higher client, request, or response limits increase shared
 memory requirements for every session.
 
+If a result worker can no longer receive requests, the service marks the
+session failed and schedules cleanup. Check the session snapshot for the
+failure reason and deploy a new session to resume delivery.
+
 Without a model path, the service starts with no registered models. A model
 package contains `opchain.json`, `model.json`, and its referenced model files.
 OPK packages use v2 descriptors and `opk-*` operation IDs.

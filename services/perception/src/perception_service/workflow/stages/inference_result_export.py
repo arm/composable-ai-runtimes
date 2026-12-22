@@ -27,7 +27,7 @@ class InferenceResultExportStageDefinition(StageDefinition):
             'capsfilter name=inference_result_export_caps '
             'caps="video/x-raw,format={BGRA,RGBA,BGR,RGB,GRAY8}" ! '
             f"appsink name={INFERENCE_RESULT_EXPORT_SINK} max-buffers=1 drop=true "
-            "sync=false wait-on-eos=false emit-signals=false "
+            "sync=false async=false wait-on-eos=false emit-signals=false "
             "inference_result_export. ! queue",
         )
 

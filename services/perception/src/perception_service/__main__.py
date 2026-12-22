@@ -6,8 +6,7 @@ from contextlib import ExitStack
 from loguru import logger
 from perception_service import service as grpc_service
 from perception_service.cli import parse_args
-from perception_service.gstreamer.glib_dispatcher import GLibTaskDispatcher
-from perception_service.gstreamer.runtime import MAX_PIPELINES, GStreamerRuntime
+from perception_service.gstreamer.runtime import MAX_PIPELINES
 from perception_service.logging import configure_logging
 from perception_service.messaging.lifecycle import LifecyclePublisher
 from perception_service.messaging.result_publisher import (
@@ -18,8 +17,7 @@ from perception_service.messaging.result_publisher import (
 from perception_service.opk.config import OpkCommEndpoint
 from perception_service.opk.endpoint_pool import OpkCommEndpointPool
 from perception_service.opk.result_router import OpkResultRouter
-from perception_service.pipeline_manager import PipelineManager
-from perception_service.pipeline_store import PipelineStore
+from perception_service.pipeline_resources import pipeline_resources
 from perception_service.workflow.model_package import create_model_validator
 from perception_service.workflow.model_registry import ModelRegistry
 from perception_service.workflow.stage import StageDependencies
@@ -84,10 +82,14 @@ def main() -> None:
         )
         lifecycle = LifecyclePublisher(lifecycle_event_publisher)
         result_router = stack.enter_context(OpkResultRouter(result_publisher, stats))
-        gstreamer_runtime = stack.enter_context(GStreamerRuntime(GLibTaskDispatcher()))
-        pipeline_manager = PipelineManager(gstreamer_runtime, PipelineStore())
+        pipeline_manager, result_server = stack.enter_context(pipeline_resources())
         service = grpc_service.PerceptionService(
-            pipeline_manager, stage_factory, result_router, endpoint_pool, lifecycle
+            pipeline_manager,
+            stage_factory,
+            result_router,
+            endpoint_pool,
+            lifecycle,
+            result_server,
         )
         stack.callback(service.begin_shutdown)
         grpc_service.serve(service, pipeline_manager, args.host, args.port)

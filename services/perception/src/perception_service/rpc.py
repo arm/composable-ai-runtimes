@@ -13,6 +13,7 @@ from perception_service.errors import (
     InternalError,
     NotFoundError,
     ResourceExhaustedError,
+    ResultEndpointStopError,
     ServiceError,
     UnavailableError,
 )
@@ -44,6 +45,12 @@ _ERROR_RESPONSES: tuple[
         UnavailableError,
         grpc.StatusCode.UNAVAILABLE,
         "runtime dependency is unavailable",
+    ),
+    (
+        ResultEndpointStopError,
+        grpc.StatusCode.INTERNAL,
+        "Result endpoint shutdown failed. The pipeline may still be running. "
+        "Retry StopSession.",
     ),
     (
         InternalError,

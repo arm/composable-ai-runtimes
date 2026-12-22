@@ -135,11 +135,14 @@ def _process_bus_message(managed: ManagedPipeline, message: Gst.Message) -> None
         error_message = _error_message(message)
         if managed.result_reader is not None:
             managed.result_reader.fail(error_message)
-        managed.emit_event(
-            RuntimePipelineEventKind.ERROR,
-            error_message,
-            message.src.get_name() if message.src is not None else None,
+        source = message.src
+        factory = source.get_factory() if isinstance(source, Gst.Element) else None
+        stage_id = (
+            source.get_property("infer-id")
+            if factory is not None and factory.get_name() == "opkinfer"
+            else None
         )
+        managed.emit_event(RuntimePipelineEventKind.ERROR, error_message, stage_id)
         _log_bus_message(managed.session_id, message)
     elif message.type == Gst.MessageType.EOS:
         managed.emit_event(RuntimePipelineEventKind.END_OF_STREAM)
@@ -304,6 +307,19 @@ class GStreamerRuntime:
     def stop_pipeline(self, session_id: str) -> None:
         """Stop or no-op if already stopped"""
         self._dispatch("stop pipeline", lambda: self._stop_pipeline(session_id))
+
+    def get_result_reader(self, session_id: str) -> ResultReader:
+        def lookup() -> ResultReader:
+            managed_pipeline = self._pipelines.get(session_id)
+            if managed_pipeline is None:
+                raise NotFoundError(f"pipeline not found: {session_id!r}")
+            if managed_pipeline.result_reader is None:
+                raise FailedPreconditionError(
+                    f"pipeline has no result export: {session_id!r}"
+                )
+            return managed_pipeline.result_reader
+
+        return self._dispatch("get result reader", lookup)
 
     def set_inference_stage_active(
         self,

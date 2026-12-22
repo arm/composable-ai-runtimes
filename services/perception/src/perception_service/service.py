@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 from threading import Event, Lock
 from types import FrameType
-from typing import Final, Self
+from typing import TYPE_CHECKING, Final, Self
 from uuid import uuid4
 
 import grpc
@@ -44,6 +44,7 @@ from perception_service.errors import (
     FailedPreconditionError,
     InternalError,
     NotFoundError,
+    ResultEndpointStopError,
     UnavailableError,
 )
 from perception_service.rpc import handle_rpc_errors
@@ -62,6 +63,9 @@ from perception_service.workflow.stage import (
 )
 from perception_service.workflow.stages.output import OpkSinkStageDefinition
 from perception_service.workflow.validation import validate_pipeline, validate_workflow
+
+if TYPE_CHECKING:
+    from perception_service.gstreamer.result_server import PerceptionResultServer
 
 SERVER_SHUTDOWN_GRACE_SECONDS: Final = 5
 PERCEPTION_SERVICE_NAME: Final = perception_pb2.DESCRIPTOR.services_by_name[
@@ -181,10 +185,12 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
         result_router: OpkResultRouter,
         endpoint_pool: OpkCommEndpointPool,
         lifecycle: LifecyclePublisher,
+        result_server: "PerceptionResultServer",
     ) -> None:
         self._pipeline_manager = pipeline_manager
         self._pipeline_builder = PipelineBuilder(stage_factory)
         self._result_router = result_router
+        self._result_server = result_server
         self._endpoint_pool = endpoint_pool
         self._records: dict[str, _SessionRecord] = {}
         self._records_lock = Lock()
@@ -279,17 +285,31 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
                 self._pipeline_manager.start_pipeline(
                     session_id, compiled_pipeline.description
                 )
+                reader = self._pipeline_manager.get_result_reader(session_id)
+                self._result_server.open_session(session_id, reader)
                 self._result_router.start(session_id, lease)
+                record.pending_lease = None
+                self._accept_session(record)
             except Exception:
                 self._reject_and_cleanup(record, "deployment failure")
                 raise
 
-            with self._records_lock:
-                record.phase = _SessionPhase.ACCEPTED_OWNED
-                record.pending_lease = None
             self._lifecycle.publish_session(session_id, SessionState.RUNNING)
 
         return record.metadata
+
+    def _accept_session(self, record: _SessionRecord) -> None:
+        session_id = record.metadata.session_id
+        # Match the manager-to-records lock order used by runtime callbacks.
+        with (
+            self._pipeline_manager.locked_pipeline_snapshot(session_id) as snapshot,
+            self._records_lock,
+        ):
+            if self._closed:
+                raise UnavailableError("workflow session manager is closed")
+            if snapshot is None or snapshot.status.state is not PipelineState.RUNNING:
+                raise UnavailableError("pipeline is not running")
+            record.phase = _SessionPhase.ACCEPTED_OWNED
 
     @handle_rpc_errors
     def GetSession(
@@ -522,10 +542,10 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
             self._closed = True
             records = tuple(self._records.values())
 
-        # Leave queued cleanup to runtime/router close; drain running work without locks.
+        # Drain running work without locks before the shared resources close.
         self._failure_cleanup.shutdown(wait=True, cancel_futures=True)
 
-        # Finish admitted operations before their shared runtime and router close.
+        # Wait for admitted operations before closing result workers.
         for record in records:
             with record.operation_lock:
                 pass
@@ -565,14 +585,26 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
                         record.metadata.session_id,
                     )
 
+    def _stop_session_resources(self, record: _SessionRecord) -> None:
+        session_id = record.metadata.session_id
+        try:
+            self._result_server.close_session(session_id)
+        except Exception as error:
+            message = "Result endpoint shutdown failed before the pipeline could be stopped."
+            self._pipeline_manager.record_operation_failure(session_id, message)
+            raise ResultEndpointStopError(message) from error
+        self._pipeline_manager.stop_pipeline(session_id)
+        # Successful router startup transfers the lease, even if acceptance fails.
+        if record.pending_lease is None:
+            self._result_router.stop(session_id)
+
     def _cleanup_accepted_record(self, record: _SessionRecord) -> None:
-        self._pipeline_manager.stop_pipeline(record.metadata.session_id)
-        self._result_router.stop(record.metadata.session_id)
+        self._stop_session_resources(record)
         with self._records_lock:
             record.phase = _SessionPhase.ACCEPTED_RELEASED
 
     def _cleanup_rejected_record(self, record: _SessionRecord, reason: str) -> None:
-        self._pipeline_manager.stop_pipeline(record.metadata.session_id)
+        self._stop_session_resources(record)
         self._pipeline_manager.discard_pipeline(record.metadata.session_id)
         self._discard_rejected_record(record)
         logger.info(

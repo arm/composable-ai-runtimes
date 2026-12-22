@@ -24,3 +24,7 @@ class UnavailableError(ServiceError):
 
 class InternalError(ServiceError):
     """A known operation failed for an unexpected internal reason."""
+
+
+class ResultEndpointStopError(InternalError):
+    """The result endpoint failed to stop, so the pipeline may still be running."""

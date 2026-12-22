@@ -41,13 +41,17 @@ def test_runtime_dispatches_error_bus_message() -> None:
     message = MagicMock()
     message.type = GstRuntime.MessageType.ERROR
     message.parse_error.return_value = (MagicMock(message="source failed"), None)
-    message.src.get_name.return_value = "camera-source"
+    message.src = MagicMock(spec=GstRuntime.Element)
+    message.src.get_name.return_value = "internal-name"
+    message.src.get_factory.return_value.get_name.return_value = "opkinfer"
+    message.src.get_property.return_value = "objects"
 
     runtime._on_bus_message(bus, message, session_id)
 
+    message.src.get_property.assert_called_once_with("infer-id")
     handler.assert_called_once_with(
         RuntimePipelineEvent(
-            session_id, RuntimePipelineEventKind.ERROR, "source failed", "camera-source"
+            session_id, RuntimePipelineEventKind.ERROR, "source failed", "objects"
         )
     )
 
@@ -136,25 +140,27 @@ def test_runtime_bus_message_reports_pipeline_errors(
     error.message = "source failed"
     message = MagicMock()
     message.type = GstRuntime.MessageType.ERROR
-    message.src.get_name.return_value = "camera-source"
+    message.src.get_name.return_value = "inference_result_export"
     message.parse_error.return_value = (error, None)
 
     backend = MagicMock(spec=GStreamerRuntime)
     manager = PipelineManager(backend, PipelineStore())
-    PerceptionService(manager, MagicMock(), MagicMock(), MagicMock(), lifecycle)
+    PerceptionService(
+        manager, MagicMock(), MagicMock(), MagicMock(), lifecycle, MagicMock()
+    )
     manager.start_pipeline("pipeline-session", "test-pipeline")
     event_sink: PipelineEventSink = backend.start_pipeline.call_args.args[2]
     runtime, session_id, bus, _ = create_runtime_with_managed_pipeline(event_sink)
     runtime._on_bus_message(bus, message, session_id)
 
     assert log_messages == [
-        "Pipeline pipeline-session failed in camera-source: "
+        "Pipeline pipeline-session failed in inference_result_export: "
         "source failed; no debug details"
     ]
     lifecycle.publish_session.assert_called_once_with(
         "pipeline-session",
         SessionState.FAILED,
-        "camera-source",
+        None,
     )
 
 

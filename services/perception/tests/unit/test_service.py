@@ -28,7 +28,11 @@ from perception_service.opk.endpoint_pool import OpkCommEndpointPool
 from perception_service.opk.result_router import OpkResultRouter, ResultRoutingError
 from perception_service.pipeline_manager import PipelineManager
 from perception_service.pipeline_store import PipelineStore
-from perception_service.pipeline_types import PipelineEventSink
+from perception_service.pipeline_types import (
+    PipelineEventSink,
+    RuntimePipelineEvent,
+    RuntimePipelineEventKind,
+)
 from perception_service.service import (
     GSTREAMER_SERVICE_NAME,
     PERCEPTION_SERVICE_NAME,
@@ -40,6 +44,9 @@ from perception_service.service import (
 from perception_service.workflow.model_registry import ModelRegistry
 from perception_service.workflow.stage import StageDependencies, StageFactory
 from perception_service.workflow.stages.inference import InferenceStageDefinition
+from perception_service.workflow.stages.inference_result_export import (
+    InferenceResultExportStageDefinition,
+)
 from perception_service.workflow.stages.output import OpkSinkStageDefinition
 from perception_service.workflow.stages.opk_comm import OpkCommStageDefinition
 from perception_service.workflow.stages.opk_performance import (
@@ -53,9 +60,10 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.unit
 
-EXPECTED_PIPELINE_DESCRIPTION = (
+EXPECTED_PIPELINE_PREFIX = (
     "test-source ! test-inference ! opkperformance ! "
-    "opkcomm method=websocket ws-port=7001 endpoint=/ws ! fakesink sync=false"
+    "opkcomm method=websocket ws-port=7001 endpoint=/ws ! "
+    f"{InferenceResultExportStageDefinition().construct()[0]} ! "
 )
 
 
@@ -87,6 +95,7 @@ class PipelineRuntimeStub:
         self.pipeline_descriptions: list[str] = []
         self.stop_requests: list[str] = []
         self.element_state_requests: list[tuple[str, str, bool]] = []
+        self.get_result_reader = MagicMock()
         self.create_error: Exception | None = None
         self.stop_error: Exception | None = None
         self.ready = True
@@ -101,6 +110,8 @@ class PipelineRuntimeStub:
         self.pipeline_descriptions.append(description)
         if self.create_error is not None:
             raise self.create_error
+        if event_sink is not None:
+            event_sink(RuntimePipelineEvent(session_id, RuntimePipelineEventKind.PLAYING))
 
     def stop_pipeline(self, session_id: str) -> None:
         self.stop_requests.append(session_id)
@@ -249,6 +260,7 @@ def running_perception_stub(
             result_router,
             endpoint_pool,
             lifecycle,
+            MagicMock(),
         ),
         server,
     )
@@ -301,6 +313,7 @@ def running_service_clients(
         result_router,
         OpkCommEndpointPool(OpkCommEndpoint(), 1),
         create_lifecycle_stub(),
+        MagicMock(),
     )
     server, health_service = create_server(service, pipeline_manager, max_workers=1)
     port = server.add_insecure_port("127.0.0.1:0")
@@ -519,7 +532,9 @@ def test_deploy_workflow_starts_compiled_pipeline(
         timeout=1,
     )
 
-    assert pipeline_runtime.pipeline_descriptions == [EXPECTED_PIPELINE_DESCRIPTION]
+    assert pipeline_runtime.pipeline_descriptions == [
+        EXPECTED_PIPELINE_PREFIX + "fakesink sync=false async=false"
+    ]
     assert response == perception_pb2.DeployWorkflowResponse(
         accepted=perception_pb2.DeploymentAccepted(
             session=perception_pb2.PerceptionSession(
@@ -572,11 +587,7 @@ def test_deploy_debug_output_returns_resolved_endpoint(
     )
 
     assert pipeline_runtime.pipeline_descriptions == [
-        (
-            "test-source ! test-inference ! opkperformance ! "
-            "opkcomm method=websocket ws-port=7001 endpoint=/ws ! "
-            "opksink http-port=10000 ws-port=10001 ctrl-port=10002"
-        )
+        EXPECTED_PIPELINE_PREFIX + "opksink http-port=10000 ws-port=10001 ctrl-port=10002"
     ]
     assert response == perception_pb2.DeployWorkflowResponse(
         accepted=perception_pb2.DeploymentAccepted(
@@ -859,6 +870,7 @@ def test_result_router_follows_pipeline_lifecycle(
         result_router,
         OpkCommEndpointPool(OpkCommEndpoint(port=7010), 1),
         create_lifecycle_stub(),
+        MagicMock(),
     )
     context = MagicMock(spec=grpc.ServicerContext)
 

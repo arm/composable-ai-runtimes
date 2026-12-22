@@ -9,7 +9,10 @@ from perception_service._proto.perception.v1.perception_pb2 import (
     ResolvedStage,
     ValidationIssue,
 )
-from perception_service.gstreamer.values import contains_nul, serialize_gstreamer_string
+from perception_service.gstreamer.values import (
+    contains_nul,
+    serialize_gstreamer_string,
+)
 from perception_service.workflow.issues import ValidationCode, validation_error
 from perception_service.workflow.model_registry import ModelRegistry
 from perception_service.workflow.stage import StageConstructionError, StageDefinition

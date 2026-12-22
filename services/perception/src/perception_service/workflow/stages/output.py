@@ -36,7 +36,7 @@ class FakeSinkStageDefinition(StageDefinition):
         return True, []
 
     def construct(self) -> tuple[str, ...]:
-        return ("fakesink sync=false",)
+        return ("fakesink sync=false async=false",)
 
     def to_resolved_stage(self) -> None:
         return None

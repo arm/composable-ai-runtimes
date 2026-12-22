@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from threading import Lock
 from typing import TYPE_CHECKING
@@ -18,6 +19,7 @@ from perception_service.pipeline_types import (
 )
 
 if TYPE_CHECKING:
+    from perception_service.gstreamer.result_reader import ResultReader
     from perception_service.gstreamer.runtime import GStreamerRuntime
 
 
@@ -89,10 +91,10 @@ class PipelineManager:
 
         try:
             self._backend.start_pipeline(
-                session_id, description, self._handle_runtime_event
+                session_id, description, self.handle_runtime_event
             )
         except Exception as error:
-            self._record_failure_and_publish(session_id, str(error))
+            self.record_operation_failure(session_id, str(error))
             try:
                 self._backend.stop_pipeline(session_id)
             except Exception:
@@ -101,6 +103,16 @@ class PipelineManager:
                     session_id,
                 )
             raise
+
+    def get_result_reader(self, session_id: str) -> ResultReader:
+        return self._backend.get_result_reader(session_id)
+
+    @contextmanager
+    def locked_pipeline_snapshot(
+        self, session_id: str
+    ) -> Iterator[PipelineSnapshot | None]:
+        with self._event_lock:
+            yield self._store.get_snapshot(session_id)
 
     def get_pipeline(self, session_id: str) -> PipelineSnapshot | None:
         with self._event_lock:
@@ -117,7 +129,7 @@ class PipelineManager:
         try:
             self._backend.stop_pipeline(session_id)
         except Exception as error:
-            self._record_failure_and_publish(session_id, str(error))
+            self.record_operation_failure(session_id, str(error))
             raise
 
     def is_ready(self) -> bool:
@@ -131,7 +143,7 @@ class PipelineManager:
     ) -> bool:
         return self._backend.set_inference_stage_active(session_id, stage_id, active)
 
-    def _record_failure_and_publish(self, session_id: str, message: str) -> None:
+    def record_operation_failure(self, session_id: str, message: str) -> None:
         with self._event_lock:
             before = self._store.get_snapshot(session_id)
             snapshot = self._store.record_failure(session_id, message)
@@ -140,7 +152,7 @@ class PipelineManager:
                     PipelineEvent(RuntimePipelineEventKind.ERROR, snapshot)
                 )
 
-    def _handle_runtime_event(self, event: RuntimePipelineEvent) -> None:
+    def handle_runtime_event(self, event: RuntimePipelineEvent) -> None:
         with self._event_lock:
             snapshot = self._store.apply_runtime_event(event)
             if snapshot is None:

@@ -36,12 +36,7 @@ SOURCE = (
     "appsrc name=source is-live=true format=time "
     'caps="video/x-raw,format=RGB,width=2,height=2,framerate=30/1"'
 )
-# appsrc has no initial frame during startup, so disable sink preroll in this fixture.
-EXPORT = (
-    InferenceResultExportStageDefinition()
-    .construct()[0]
-    .replace("sync=false wait-on-eos", "sync=false async=false wait-on-eos")
-)
+EXPORT = InferenceResultExportStageDefinition().construct()[0]
 PIPELINE = f"{SOURCE} ! {EXPORT} ! fakesink sync=false async=false"
 
 

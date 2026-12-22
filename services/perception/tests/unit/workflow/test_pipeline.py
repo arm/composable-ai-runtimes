@@ -43,7 +43,12 @@ def test_construct_pipeline_appends_fakesink_when_no_output_is_requested() -> No
 
     compiled = pipeline.compile()
 
-    assert compiled.description == "source ! caps ! objects ! fakesink sync=false"
+    assert compiled.description.startswith(
+        "source ! caps ! objects ! tee name=inference_result_export "
+    )
+    assert compiled.description.endswith(
+        "inference_result_export. ! queue ! fakesink sync=false async=false"
+    )
     assert [stage.id for stage in compiled.resolved_stages] == [
         "source:camera",
         "objects",
@@ -60,7 +65,10 @@ def test_construct_pipeline_joins_trimmed_fragments_in_stage_order() -> None:
 
     compiled = pipeline.compile()
 
-    assert compiled.description == "source ! caps ! objects ! sink"
+    assert compiled.description.startswith(
+        "source ! caps ! objects ! tee name=inference_result_export "
+    )
+    assert compiled.description.endswith("inference_result_export. ! queue ! sink")
     assert [stage.id for stage in compiled.resolved_stages] == [
         "source:camera",
         "objects",
@@ -82,7 +90,16 @@ def test_construct_pipeline_inserts_registered_additive_stages() -> None:
     assert compiled.description == (
         "source ! caps ! objects ! opkperformance ! "
         "opkcomm method=websocket ws-port=7002 endpoint=/ws ! "
-        "fakesink sync=false"
+        "tee name=inference_result_export "
+        "inference_result_export. ! queue name=inference_result_export_queue "
+        "max-size-buffers=1 max-size-bytes=0 max-size-time=0 "
+        "leaky=downstream ! videoconvert ! "
+        "capsfilter name=inference_result_export_caps "
+        'caps="video/x-raw,format={BGRA,RGBA,BGR,RGB,GRAY8}" ! '
+        "appsink name=inference_result_export_sink max-buffers=1 drop=true "
+        "sync=false async=false wait-on-eos=false emit-signals=false "
+        "inference_result_export. ! queue ! "
+        "fakesink sync=false async=false"
     )
     assert [
         type(stage)
@@ -95,45 +112,6 @@ def test_construct_pipeline_inserts_registered_additive_stages() -> None:
     assert [stage.id for stage in compiled.resolved_stages] == [
         "source:camera",
         "objects",
-    ]
-
-
-def test_inference_result_export_opt_in_preserves_default_output() -> None:
-    builder = PipelineBuilder(
-        create_stage_factory(create_stage_dependencies(), include_additive_stages=True)
-    )
-    enabled = builder.build_pipeline(
-        workflow(), enable_inference_result_export=True
-    ).compile()
-
-    assert enabled.description == (
-        "source ! caps ! objects ! opkperformance ! "
-        "opkcomm method=websocket ws-port=7001 endpoint=/ws ! "
-        "tee name=inference_result_export "
-        "inference_result_export. ! queue name=inference_result_export_queue "
-        "max-size-buffers=1 max-size-bytes=0 max-size-time=0 "
-        "leaky=downstream ! videoconvert ! "
-        "capsfilter name=inference_result_export_caps "
-        'caps="video/x-raw,format={BGRA,RGBA,BGR,RGB,GRAY8}" ! '
-        "appsink name=inference_result_export_sink max-buffers=1 drop=true "
-        "sync=false wait-on-eos=false emit-signals=false "
-        "inference_result_export. ! queue ! "
-        "fakesink sync=false"
-    )
-    assert [stage.id for stage in enabled.resolved_stages] == ["source:camera", "objects"]
-
-
-def test_inference_result_export_opt_in_preserves_debug_output() -> None:
-    builder = PipelineBuilder(create_stage_factory(create_stage_dependencies()))
-    spec = workflow(output=perception_pb2.OutputSpec(debug=perception_pb2.DebugOutput()))
-
-    enabled = builder.build_pipeline(
-        spec, enable_inference_result_export=True
-    ).compile()
-
-    assert enabled.description.endswith("inference_result_export. ! queue ! sink")
-    assert [stage.id for stage in enabled.resolved_stages] == [
-        "source:camera", "objects", "output:debug"
     ]
 
 

@@ -93,8 +93,6 @@ class PipelineBuilder:
         self,
         workflow_spec: WorkflowSpec,
         opk_comm_endpoint: OpkCommEndpoint | None = None,
-        *,
-        enable_inference_result_export: bool = False,
     ) -> PerceptionPipeline:
         if workflow_spec.source.WhichOneof("source") != "camera":
             raise PipelineBuildError(
@@ -122,11 +120,7 @@ class PipelineBuilder:
                 for stage in workflow_spec.stages
             ),
             *additive_stages,
-            *(
-                [InferenceResultExportStageDefinition()]
-                if enable_inference_result_export
-                else []
-            ),
+            InferenceResultExportStageDefinition(),
             output_stage,
         ]
 
