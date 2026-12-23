@@ -15,6 +15,8 @@ from perception_service.gstreamer.frame_layout import map_sample
 
 pytestmark = pytest.mark.integration
 
+PACKED_PIXELS = b"abcdefABCDEF"
+
 Gst.init(None)
 
 
@@ -104,17 +106,18 @@ def test_borrowed_view_expires_when_mapping_closes() -> None:
 
 
 @pytest.mark.parametrize(
-    ("stride", "offset", "pixels", "expected"),
+    ("stride", "offset", "pixels"),
     [
-        (8, 0, b"abcdef__ABCDEF", b"abcdefABCDEF"),
-        (8, 3, b"___abcdef__ABCDEF", b"abcdefABCDEF"),
+        (6, 3, b"___abcdefABCDEF__"),
+        (8, 0, b"abcdef__ABCDEF"),
+        (8, 3, b"___abcdef__ABCDEF"),
     ],
 )
 def test_packs_rows_without_requiring_trailing_padding(
-    stride: int, offset: int, pixels: bytes, expected: bytes
+    stride: int, offset: int, pixels: bytes
 ) -> None:
     sample = sample_with_layout("RGB", pixels, stride=stride, offset=offset)
-    assert packed_pixels(sample) == expected
+    assert packed_pixels(sample) == PACKED_PIXELS
 
 
 @pytest.mark.parametrize(

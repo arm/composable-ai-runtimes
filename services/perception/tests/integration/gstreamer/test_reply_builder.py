@@ -217,6 +217,17 @@ def test_unsupported_layout(empty_results: GLib.Bytes) -> None:
     assert reply.Status() == ReplyStatus.UnsupportedFrame and reply.Sample() is None
 
 
+def test_metadata_builder_excludes_frame_pixels(empty_results: GLib.Bytes) -> None:
+    pixels = bytes(range(256)) * 256
+    sample = sample_with_layout("GRAY8", pixels, width=256, height=256, stride=256)
+    builder = flatbuffers.Builder(0)
+    reply = read_reply(selected_frame(sample, empty_results), builder=builder)
+
+    assert len(builder.Bytes) < len(pixels)
+    frame = reply.Frame()
+    assert frame is not None and bytes(frame.DataAsNumpy()) == pixels
+
+
 def test_flatbuffers_capacity_failure_returns_resource_exhausted(
     monkeypatch: pytest.MonkeyPatch, empty_results: GLib.Bytes
 ) -> None:
