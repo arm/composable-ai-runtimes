@@ -5,96 +5,130 @@ SPDX-License-Identifier: Apache-2.0
 
 # Perception Service
 
-The Perception Service deploys and runs inference workflows on Cairn camera streams.
+## Table of contents
 
-## Building and Dependencies
+- [Overview](#overview)
+- [Installation and prerequisites](#installation-and-prerequisites)
+- [Usage](#usage)
+  - [First result: run inference](#first-result-run-inference)
+- [API](#api)
+- [Client libraries](#client-libraries)
+- [Configuration](#configuration)
+- [Health and verification](#health-and-verification)
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
+## Overview
 
-On Debian or Ubuntu, install the native dependencies:
+The Perception Service deploys and runs inference workflows on Cairn media
+streams. It manages sessions and publishes results and lifecycle events through
+Messaging Service.
 
-```bash
-sudo apt-get update
-sudo apt-get install \
-  build-essential \
-  gir1.2-gst-plugins-base-1.0 \
-  gir1.2-gstreamer-1.0 \
-  gstreamer1.0-pipewire \
-  gstreamer1.0-plugins-base \
-  gstreamer1.0-plugins-good \
-  gstreamer1.0-tools \
-  libcairo2-dev \
-  libgirepository-2.0-dev \
-  pkg-config
-```
+## Installation and prerequisites
 
-On ARM64 Linux, also install [Rust and Cargo](https://www.rust-lang.org/tools/install)
-and `libclang-dev` to build iceoryx2 from source. The Docker build supplies
-these dependencies for you.
+Requires Docker on a Linux ARM64 host.
 
-Run service-specific commands from `services/perception`.
-
-Initialize the project environment:
+For a prebuilt image, pull from [Docker Hub](https://hub.docker.com/r/armlimited/arm-cairn-perception-service).
 
 ```bash
-uv sync --locked
+docker pull armlimited/arm-cairn-perception-service:latest
 ```
 
-Build the service image:
+The Docker build downloads the [OPK release](https://github.com/arm/open-perception-kit/releases)
+and verifies its SHA-256 checksum.
+
+## Usage
+
+Start the service from the repository root:
 
 ```bash
-docker compose build perception-service
+docker compose -f services/compose.yaml up --build -d perception-service
 ```
 
-This requires an ARM64 Docker host. The build downloads the
-[OPK release](https://github.com/arm/open-perception-kit/releases)
-and verifies its SHA256.
-
-## Running
-
-Logs are written to stderr at `LOG_LEVEL` (`INFO` by default).
-
-From the repository root, run the full service stack with:
-
-```bash
-docker compose -f services/compose.yaml up --build
-```
+Compose starts Messaging Service and Media Service before Perception Service and shares Media Service's PipeWire
+socket. Clients on the Compose network use `perception-service:50053`. The
+base configuration does not publish that gRPC port to the host or mount models.
 
 Compose uses `PERCEPTION_SERVICE_UID` and `PERCEPTION_SERVICE_GID` (both
 default to `10002`) for the image build and the `perception-results-ipc`
 volume. Set them in the Compose environment to match a prebuilt image.
-Native clients must run with the same UID as Perception. If the IDs change,
-stop the service and its clients before recreating the IPC volume.
+Native clients must run with the same UID as the Perception Service. If the IDs
+change, stop the service and its clients before recreating the IPC volume.
 
-### Service
+### First result: run inference
 
-```bash
-uv run perception_service
+Save this Compose override as `cairn-perception.override.yaml` to mount your
+models and allow SDK access from the host.
+
+```yaml
+services:
+  perception-service:
+    ports:
+      - "127.0.0.1:50053:50053"
+    volumes:
+      - "${CAIRN_MODELS_DIR:?Set an absolute model directory}:/models:ro"
 ```
 
-| Argument | Default | Description |
+From the repository root, set `CAIRN_MODELS_DIR` to the absolute path of the
+directory containing your model packages. If you saved the override elsewhere,
+use its path after the second `-f`.
+
+```bash
+export CAIRN_MODELS_DIR=/absolute/path/to/models
+docker compose -f services/compose.yaml -f cairn-perception.override.yaml up --build -d perception-service
+```
+
+SDK clients on the host connect to `127.0.0.1:50053`.
+
+To run inference on a camera stream, see the
+[object detection example](https://github.com/Arm-Examples/composable-ai-perception-object-detection).
+
+## API
+
+Contract: [`cairn.perception.v1.PerceptionService`](proto/cairn/perception/v1/perception.proto).
+All RPCs below are unary. The Messaging Service delivers inference results.
+
+| RPC | Request | Response / behavior |
 | --- | --- | --- |
-| `--host` | `0.0.0.0` | gRPC listener host. |
+| `ValidateWorkflow` | A `WorkflowSpec`. | Validity, validation issues, and resolved stages. |
+| `DeployWorkflow` | A `WorkflowSpec`. | Accepted session or rejection with validation issues. |
+| `GetSession` | `session_id`. | Session metadata, stages, debug ports, and topics. |
+| `ListSessions` | Empty request. | Sessions known to the service. |
+| `GetSessionSnapshot` | `session_id`. | Current session status and disabled stage IDs. |
+| `StopSession` | `session_id`. | Session metadata after requesting a stop. |
+| `EnableStage` | `session_id` and `stage_id`. | Session metadata after enabling a controllable stage. |
+| `DisableStage` | `session_id` and `stage_id`. | Session metadata after disabling a controllable stage. |
+
+A workflow uses a Media Service camera stream configuration and installed model IDs.
+`output_events` defaults to true when omitted; leaving `output` unset disables
+debug output. Use `GetSessionSnapshot` to inspect runtime state rather than
+inferring successful inference from deployment acceptance.
+
+## Client libraries
+
+Use `cairn.perception` from the `arm-cairn` Python package.
+See [SDK setup](../../lib/README.md#python-bindings) and the
+[Python API reference](../../docs/python-api/index.rst).
+
+## Configuration
+
+Defaults below describe the packaged container. Pass overrides through Compose
+`environment` or `command`; when replacing `command`, preserve the model and
+schema arguments you still need.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `--host` / `CAIRN_BIND_HOST` | `0.0.0.0` | gRPC listener host. |
 | `--port` | `50053` | gRPC listener port. |
-| `--model-path` | Not set | Model package or parent directory; may be repeated. |
-| `--model-schema-path` | Not set | Optional OPK JSON schema directory used to validate model packages. |
+| `--model-path` | `/models` | Model package or parent directory; may be repeated. |
+| `--model-schema-path` / `OPK_MODEL_SCHEMA_PATH` | `/opt/opk/share/opk/schemas/json/v2` | Optional OPK JSON schema directory used to validate model packages. |
 | `--opk-comm-host` | `127.0.0.1` | Internal `opkcomm` WebSocket host. |
 | `--opk-comm-first-port` | `7001` | First port in the internal `opkcomm` WebSocket range. |
-| `--redis-url` | `redis://messaging-service:6379/0` | Redis endpoint for event publication. |
+| `--redis-url` / `CAIRN_REDIS_URL` | `redis://messaging-service:6379/0` | Redis endpoint for event publication. |
 | `--redis-queue-size` | `64` | Maximum pending messages per event queue. |
 | `--redis-timeout` | `1.0` | Redis connect and socket timeout in seconds. |
-
-### Environment
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `CAIRN_BIND_HOST` | `0.0.0.0` | Default for `--host`. |
-| `CAIRN_REDIS_URL` | `redis://messaging-service:6379/0` | Default for `--redis-url`. |
-| `LOG_LEVEL` | `INFO` | Logging level on stderr. |
-| `OPK_MODEL_SCHEMA_PATH` | `/opt/opk/share/opk/schemas/json/v2` | Packaged image's default for `--model-schema-path`. |
+| `LOG_LEVEL` | `INFO` | stderr log level. |
 | `CAIRN_RESULTS_SAMPLE_WAIT_MS` | `2000` | Adapter sample wait (0–60000 ms), separate from the SDK deadline. |
 | `CAIRN_RESULTS_MAX_CLIENTS` | `1` | Clients per endpoint (1–16). |
-| `CAIRN_RESULTS_ACTIVE_REQUESTS_PER_CLIENT` | `1` | Pending requests per client (1–16); sample reads remain serial. |
+| `CAIRN_RESULTS_ACTIVE_REQUESTS_PER_CLIENT` | `1` | Pending requests per client (1–16). Sample reads remain serial. |
 | `CAIRN_RESULTS_MAX_BORROWED_RESPONSES` | `2` | Borrowed responses per native request channel (1–16). The default lets a client retain one frame while requesting the next. At 1, holding a frame can cause `ExceedsMaxBorrows` when the channel is reused. |
 | `CAIRN_RESULTS_MAX_REPLY_MIB` | `32` | Reply ceiling (1–64 MiB). A 3840 × 2160 BGRA frame needs 31.64 MiB before serialization. Increase this limit for larger replies. |
 
@@ -106,94 +140,22 @@ If a result worker can no longer receive requests, the service marks the
 session failed and schedules cleanup. Check the session snapshot for the
 failure reason and deploy a new session to resume delivery.
 
-Without a model path, the service starts with no registered models. A model
-package contains `opchain.json`, `model.json`, and its referenced model files.
-OPK packages use v2 descriptors and `opk-*` operation IDs.
+`--host` and `--redis-url` override their corresponding environment variables.
+The default Redis hostname resolves to Messaging Service on the Compose network.
 
-The package directory name becomes the model ID used by workflow inference
-stages. For example:
+## Health and verification
 
-```bash
-uv run perception_service \
-  --model-path /absolute/path/to/models \
-  --model-path /absolute/path/to/custom-model
-```
+The standard `grpc.health.v1.Health` service exposes:
 
-The container defaults to `--model-path /models`. Empty model directories warn
-but allow startup; missing or non-directory paths still fail.
+| RPC | Request | Response / behavior |
+| --- | --- | --- |
+| `Check` | `service: ""` for aggregate health. | Returns the current serving status. |
+| `Watch` | The same service name. | Server stream of serving-status updates. |
 
-### OPK integration
-
-The [Open Perception Kit (OPK)](https://github.com/arm/open-perception-kit)
-integration appends hidden `opkperformance` and `opkcomm` stages after inference. `opkcomm` emits opaque `FrameResults` packets
-over WebSocket. The `--opk-comm-host` and `--opk-comm-first-port` arguments
-configure a contiguous WebSocket range with one port per active pipeline.
-
-Each result-producing pipeline gets its own `opkcomm` WebSocket port and
-advertises a session-specific Redis topic:
-
-```text
-cairn.perception.sessions.<session-id>.results
-```
-
-Messages use the protobuf `CairnEvent` envelope. Its payload is the original
-opaque `FrameResults` packet; Perception does not decode it. Publication uses a
-bounded queue, drops the oldest pending result under backpressure, and resumes
-with new results after Redis recovers. It does not provide durable replay.
-
-A workflow can request the OPK debug output through `DebugOutput`. Port values
-of zero use the defaults: HTTP `9999`, WebSocket signaling `8000`, and control
-WebSocket `8001`. A successful deployment returns the resolved ports in
-`PerceptionSession.debug_endpoint`. Docker Compose publishes the default ports
-on the host's loopback interface. Custom ports require corresponding Compose
-port mappings. The default metadata WebSocket range (`7001`–`7016`) is also
-published on loopback for the browser result panels; custom metadata ranges need
-matching mappings. Debug annotations are rendered by the browser and can be hidden.
-
-### Readiness
-
-Perception exposes `grpc.health.v1.Health/Check` with these service names:
-
-| Service name | Meaning |
-| --- | --- |
-| `""` | Aggregate API and GStreamer readiness. |
-| `cairn.perception.v1.PerceptionService` | gRPC API readiness. |
-| `cairn.perception.runtime.gstreamer` | GStreamer runtime and GLib dispatcher readiness. |
-
-Checks start as `NOT_SERVING`; `""` becomes `SERVING` when both components are ready.
-
-## Testing
-
-Run the tests that do not require the packaged service with:
+From the repository root, check service health:
 
 ```bash
-uv run pytest -m "not e2e"
+docker compose -f services/compose.yaml exec perception-service grpc_health_probe -addr=127.0.0.1:50053
 ```
 
-Run the unit or integration test category directly with:
-
-```bash
-uv run pytest -m unit
-uv run pytest -m integration
-```
-
-To reproduce the containerized integration test environment on an ARM64
-Docker host, build the production-derived test image and run the integration
-suite in it.
-
-```bash
-docker compose \
-  -f compose.yaml \
-  -f tests/integration/compose.yaml \
-  build perception-integration-tests
-docker compose \
-  -f compose.yaml \
-  -f tests/integration/compose.yaml \
-  run --rm --no-deps perception-integration-tests
-```
-
-To run the E2E tests with Docker:
-
-```bash
-uv run pytest -m e2e
-```
+`SERVING` confirms API and GStreamer readiness.

@@ -5,103 +5,131 @@ SPDX-License-Identifier: Apache-2.0
 
 # Media Service
 
-The Media Service uses PipeWire to discover connected devices and report their supported stream formats.
+## Table of contents
 
-## Building and Dependencies
+- [Overview](#overview)
+- [Installation and prerequisites](#installation-and-prerequisites)
+- [Usage](#usage)
+  - [Notifications](#notifications)
+  - [Discover devices](#discover-devices)
+- [API](#api)
+- [Client libraries](#client-libraries)
+- [Configuration](#configuration)
+- [Health and verification](#health-and-verification)
 
-The media service consists of two binaries. One handles the API communications and the other handles notifications from PipeWire.
+## Overview
 
-Dependencies:
+The Media Service discovers cameras, microphones, and speakers exposed by
+PipeWire and reports their video or audio stream configurations. It publishes
+device lifecycle events through the Messaging Service.
 
-- Rust toolchain with `cargo`
-- `protoc` available on `PATH`, or set via `PROTOC`
-- PipeWire 1.6.2 (or newer) libraries available via `pkg-config`
+## Installation and prerequisites
 
-Run all commands from `services/media`.
+Requires Docker on a Linux ARM64 host.
 
-To build the API binary locally:
-
-```bash
-cargo build --bin api
-```
-
-To build the notifications binary:
-
-```bash
-cargo build --bin notifications
-```
-
-## Running
-
-Logs are labeled by source, such as `api` or `notifications`, and `RUST_LOG`
-controls the tracing filter. API logs include request context. Notification
-logs include device details, publish results, and Redis reconnect attempts.
-
-### API
-
-To run the API server locally:
+For a prebuilt image, pull from [Docker Hub](https://hub.docker.com/u/armlimited).
 
 ```bash
-cargo run --bin api
+docker pull armlimited/arm-cairn-media-service:latest
 ```
 
-By default it listens on `0.0.0.0:50051`. Override that with `--listen-addr`:
+## Usage
+
+Start the service from the repository root:
 
 ```bash
-cargo run --bin api -- --listen-addr 127.0.0.1:50052
+docker compose -f services/compose.yaml up --build -d media-service
 ```
-
-Or set `CAIRN_MEDIA_API_LISTEN_ADDR`:
-
-```bash
-CAIRN_MEDIA_API_LISTEN_ADDR=127.0.0.1:50052 cargo run --bin api
-```
-
-`ListDevices` returns a list of available cameras, microphones, and speakers.
-
-To query a device's formats, call `GetDeviceStreamConfigurations` with
-`device_id` set to the `id` returned by `ListDevices`. Format discovery can
-fail even when `ListDevices` succeeds.
-
-- Cameras return `video_format` with resolution, pixel format, and frame rate.
-  Set `video_format` in the request to filter camera configurations.
-- Microphones and speakers return `audio_format` with sample rate, channel count,
-  sample format, channel layout, and interleaving.
-
-The default gRPC health check reports `SERVING` when the API accepts requests.
-It does not check PipeWire or device availability.
 
 ### Notifications
 
-To run the notifications binary locally with the default Redis settings:
+Media Service publishes device events to `device.events` by default. It logs failed
+publications without retrying them.
 
-```bash
-cargo run --bin notifications
+### Discover devices
+
+Install [`arm-cairn`](https://pypi.org/project/arm-cairn/) from PyPI, then use
+the Python `Media` API to discover devices.
+
+```python
+import asyncio
+from cairn.media import Media
+
+
+async def main():
+    media = await Media.connect("http://127.0.0.1:50051")
+    devices = media.list_devices()
+    print(f"Found {len(devices)} device(s)")
+    for device in devices:
+        print(device.id, device.name, device.device_type)
+
+
+asyncio.run(main())
 ```
 
-By default it connects to Redis at `127.0.0.1:6379` and publishes camera and
-microphone events to `device.events`. These Redis environment variables are
-optional overrides:
-
-- `PWC_REDIS_HOST`
-- `PWC_REDIS_PORT`
-- `PWC_REDIS_CHANNEL_EVENTS`
-- `PWC_REDIS_PASSWORD`
-
-Device event publishing is best effort: failed events are logged but not retried.
-
-### Container
-
-Build and start the media service container:
+Save the example as `discover_devices.py` and run it.
 
 ```bash
-docker compose up --build
+python discover_devices.py
 ```
 
-## Testing
+The script prints the device count and each device's ID, name, and type.
+IDs may change after a restart.
 
-To run the binaries, library tests, and any integration tests:
+## API
+
+Contract: [`cairn.media.v1.MediaService`](proto/media_service.proto).
+All RPCs below are unary.
+
+| RPC | Request | Response / behavior |
+| --- | --- | --- |
+| `ListDevices` | Optional `device_type`: `DEVICE_TYPE_CAMERA`, `DEVICE_TYPE_MICROPHONE`, or `DEVICE_TYPE_SPEAKER`; omit to list all types. | Devices with `id`, `name`, and `device_type`. |
+| `GetDeviceStreamConfigurations` | Discovered `device_id`; optional `video_format` filter for cameras only. | Configurations with `device_id`, PipeWire `target`, and either `video_format` or `audio_format`. |
+
+- Cameras return `video_format` with resolution, pixel format, and frame rate.
+- Microphones and speakers return `audio_format` with sample rate, channel count,
+  sample format, channel layout, and interleaving.
+
+## Client libraries
+
+- For Python, use `cairn.media` from
+  [`arm-cairn` on PyPI](https://pypi.org/project/arm-cairn/).
+- For Rust, use `cairn::media` from
+  [`arm-cairn` on crates.io](https://crates.io/crates/arm-cairn).
+
+## Configuration
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `--listen-addr` / `CAIRN_MEDIA_API_LISTEN_ADDR` | `0.0.0.0:50051` | API listener address. |
+| `PWC_REDIS_HOST` | `127.0.0.1` | Notification Redis host. |
+| `PWC_REDIS_PORT` | `6379` | Notification Redis port. |
+| `PWC_REDIS_CHANNEL_EVENTS` | `device.events` | Device-event channel. |
+| `PWC_REDIS_PASSWORD` | Unset | Optional Redis authentication password. |
+| `RUST_LOG` | `info` | Tracing filter for both binaries. |
+
+The listener flag takes precedence over the environment variable. Redis settings
+are environment variables for the notifications process. Container overrides
+must be passed into the container through Compose.
+
+Logs are labeled by source, such as `api` or `notifications`. API logs include
+request context. Notification logs include device details, publish results,
+and Redis reconnect attempts.
+
+## Health and verification
+
+The standard `grpc.health.v1.Health` service exposes:
+
+| RPC | Request | Response / behavior |
+| --- | --- | --- |
+| `Check` | `service: ""` for aggregate health. | Returns the current serving status. |
+| `Watch` | The same service name. | Server stream of serving-status updates. |
+
+From the repository root, check service health:
 
 ```bash
-cargo test --lib --bins --tests
+docker compose -f services/compose.yaml exec media-service grpc_health_probe -addr=127.0.0.1:50051
 ```
+
+`SERVING` confirms API readiness. The health check does not test PipeWire or
+device availability.
