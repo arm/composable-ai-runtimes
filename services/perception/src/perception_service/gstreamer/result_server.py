@@ -25,7 +25,6 @@ from perception_service.gstreamer.reply_builder import (
 from perception_service.gstreamer.result_reader import ResultReader
 
 _MIB = 1024 * 1024
-_REPLY_OVERHEAD_BYTES = 4096
 _POLL_SECONDS = 0.01
 _SHUTDOWN_GRACE_SECONDS = 1
 
@@ -227,8 +226,7 @@ class PerceptionResultEndpoint:
             self._reader,
             self._settings.sample_wait_ns,
             include_frame=include_frame,
-            max_packed_frame_bytes=self._settings.max_reply_bytes
-            - _REPLY_OVERHEAD_BYTES,
+            max_payload_bytes=self._settings.max_reply_bytes,
         )
         builder.Finish(reply_offset)
         reply = memoryview(builder.Bytes)[builder.Head() :]

@@ -15,7 +15,10 @@ from perception_service.workflow.pipeline import (
 from perception_service.workflow.stages.inference_result_export import (
     InferenceResultExportStageDefinition,
 )
-from perception_service.workflow.stages.opk_comm import OpkCommStageDefinition
+from perception_service.workflow.stages.opk_comm import (
+    OPK_RESULT_PROVIDER,
+    OpkCommStageDefinition,
+)
 from perception_service.workflow.stages.opk_performance import (
     OpkPerformanceStageDefinition,
 )
@@ -92,7 +95,7 @@ def test_construct_pipeline_inserts_registered_additive_stages() -> None:
 
     assert compiled.description == (
         "source ! caps ! objects ! opkperformance ! "
-        "opkcomm method=websocket ws-port=7002 endpoint=/ws ! "
+        f"opkcomm name={OPK_RESULT_PROVIDER} method=websocket ws-port=7002 endpoint=/ws ! "
         "tee name=inference_result_export "
         "inference_result_export. ! queue name=inference_result_export_queue "
         "max-size-buffers=1 max-size-bytes=0 max-size-time=0 "

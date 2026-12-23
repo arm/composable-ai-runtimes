@@ -8,6 +8,8 @@ from perception_service._proto.perception.v1.perception_pb2 import (
 from perception_service.opk.config import OpkCommEndpoint
 from perception_service.workflow.stage import StageDefinition
 
+OPK_RESULT_PROVIDER = "inference_result_provider"
+
 
 class OpkCommStageDefinition(StageDefinition):
     name = "opkcomm"
@@ -20,7 +22,10 @@ class OpkCommStageDefinition(StageDefinition):
         return True, []
 
     def construct(self) -> tuple[str, ...]:
-        return (f"opkcomm method=websocket ws-port={self._endpoint.port} endpoint=/ws",)
+        return (
+            f"opkcomm name={OPK_RESULT_PROVIDER} method=websocket "
+            f"ws-port={self._endpoint.port} endpoint=/ws",
+        )
 
     def to_resolved_stage(self) -> None:
         return None

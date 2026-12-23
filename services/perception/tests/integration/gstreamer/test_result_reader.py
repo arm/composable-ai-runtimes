@@ -27,6 +27,7 @@ from perception_service.workflow.stages.inference_result_export import (
     INFERENCE_RESULT_EXPORT_SINK,
     InferenceResultExportStageDefinition,
 )
+from perception_service.workflow.stages.opk_comm import OPK_RESULT_PROVIDER
 
 from .runtime_test_support import create_runtime
 
@@ -37,7 +38,13 @@ SOURCE = (
     'caps="video/x-raw,format=RGB,width=2,height=2,framerate=30/1"'
 )
 EXPORT = InferenceResultExportStageDefinition().construct()[0]
-PIPELINE = f"{SOURCE} ! {EXPORT} ! fakesink sync=false async=false"
+PROVIDER = f"opkcomm name={OPK_RESULT_PROVIDER} method=none"
+PIPELINE = f"{SOURCE} ! {PROVIDER} ! {EXPORT} ! fakesink sync=false async=false"
+# Refresh the pixel format in the OPK measurements for every frame.
+RESULT_PIPELINE = (
+    f"{SOURCE} ! opkperformance update-interval=1 ! {PROVIDER} ! {EXPORT} ! "
+    "fakesink sync=false async=false"
+)
 
 
 def get_test_reader(runtime: GStreamerRuntime) -> ResultReader:
@@ -58,10 +65,14 @@ def get_test_source(runtime: GStreamerRuntime) -> Gst.Element:
     return element
 
 
-def push_test_frame(element: Gst.Element, presentation_timestamp_ns: int = 0) -> None:
-    buffer = Gst.Buffer.new_allocate(None, 12, None)
+def push_test_frame(
+    element: Gst.Element,
+    presentation_timestamp_ns: int = 0,
+    pixels: bytes = b"abcdef__ABCDEF__",
+) -> None:
+    buffer = Gst.Buffer.new_allocate(None, len(pixels), None)
     assert buffer is not None
-    buffer.fill(0, bytes(range(12)))
+    buffer.fill(0, pixels)
     buffer.pts = presentation_timestamp_ns
     assert element.emit("push-buffer", buffer) == Gst.FlowReturn.OK
 
@@ -75,6 +86,16 @@ def test_named_export_sink_must_be_an_appsink() -> None:
                 f"videotestsrc ! fakesink name={INFERENCE_RESULT_EXPORT_SINK}",
             )
         assert not runtime.has_pipeline("wrong-export")
+
+
+def test_export_requires_opk_results_action() -> None:
+    with create_runtime() as runtime:
+        with pytest.raises(PipelineError, match="serialize-results"):
+            runtime.start_pipeline(
+                "no-action",
+                f"{SOURCE} ! identity name={OPK_RESULT_PROVIDER} ! {EXPORT} ! fakesink",
+            )
+        assert not runtime.has_pipeline("no-action")
 
 
 def test_pull_sample_returns_available_frame() -> None:
@@ -140,7 +161,7 @@ def test_bus_eos_does_not_preempt_late_queued_sample() -> None:
         runtime.start_pipeline("first", PIPELINE)
         result_reader = get_test_reader(runtime)
         sink = MagicMock()
-        sample = MagicMock(spec=Gst.Sample)
+        sample = Gst.Sample.new(Gst.Buffer.new(), None, None, None)
         queued = iter([None, sample, None])
 
         def pull_after_bus_eos(_timeout_ns: int) -> Gst.Sample | None:

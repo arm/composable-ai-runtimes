@@ -14,7 +14,10 @@ from perception_service.workflow.stage import (
     StageDependencies,
 )
 from perception_service.workflow.stages.inference import InferenceStageDefinition
-from perception_service.workflow.stages.opk_comm import OpkCommStageDefinition
+from perception_service.workflow.stages.opk_comm import (
+    OPK_RESULT_PROVIDER,
+    OpkCommStageDefinition,
+)
 from perception_service.workflow.stages.opk_performance import (
     OpkPerformanceStageDefinition,
 )
@@ -119,7 +122,9 @@ def test_stage_factory_injects_opkcomm_endpoint_into_additive_stages() -> None:
     ]
     assert [stage.construct() for stage in stages] == [
         ("opkperformance",),
-        ("opkcomm method=websocket ws-port=7002 endpoint=/ws",),
+        (
+            f"opkcomm name={OPK_RESULT_PROVIDER} method=websocket ws-port=7002 endpoint=/ws",
+        ),
     ]
 
 

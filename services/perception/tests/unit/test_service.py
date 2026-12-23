@@ -48,7 +48,10 @@ from perception_service.workflow.stages.inference_result_export import (
     InferenceResultExportStageDefinition,
 )
 from perception_service.workflow.stages.output import OpkSinkStageDefinition
-from perception_service.workflow.stages.opk_comm import OpkCommStageDefinition
+from perception_service.workflow.stages.opk_comm import (
+    OPK_RESULT_PROVIDER,
+    OpkCommStageDefinition,
+)
 from perception_service.workflow.stages.opk_performance import (
     OpkPerformanceStageDefinition,
 )
@@ -63,7 +66,7 @@ pytestmark = pytest.mark.unit
 
 EXPECTED_PIPELINE_PREFIX = (
     "test-source ! test-inference ! opkperformance ! "
-    "opkcomm method=websocket ws-port=7001 endpoint=/ws ! "
+    f"opkcomm name={OPK_RESULT_PROVIDER} method=websocket ws-port=7001 endpoint=/ws ! "
     f"{InferenceResultExportStageDefinition().construct()[0]} ! "
 )
 

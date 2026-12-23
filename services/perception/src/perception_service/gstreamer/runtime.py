@@ -12,7 +12,7 @@ from loguru import logger
 
 gi.require_version("Gst", "1.0")
 gi.require_version("GstApp", "1.0")
-from gi.repository import Gst, GstApp
+from gi.repository import GObject, Gst, GstApp
 
 from perception_service.gstreamer.glib_dispatcher import (
     GLibTaskDispatcher,
@@ -32,6 +32,7 @@ from perception_service.gstreamer.runtime_policy import validate_runtime_limits
 from perception_service.workflow.stages.inference_result_export import (
     INFERENCE_RESULT_EXPORT_SINK,
 )
+from perception_service.workflow.stages.opk_comm import OPK_RESULT_PROVIDER
 from perception_service.pipeline_types import (
     PipelineEventSink,
     RuntimePipelineEvent,
@@ -219,8 +220,18 @@ class GStreamerRuntime:
             pipeline = parse_pipeline(description)
             bus = pipeline.get_bus()
             sink = pipeline.get_by_name(INFERENCE_RESULT_EXPORT_SINK)
-            if sink is not None and not isinstance(sink, GstApp.AppSink):
-                raise TypeError(f"{INFERENCE_RESULT_EXPORT_SINK!r} must be an AppSink")
+            reader = None
+            if sink is not None:
+                if not isinstance(sink, GstApp.AppSink):
+                    raise TypeError(f"{INFERENCE_RESULT_EXPORT_SINK!r} must be an AppSink")
+                opk_comm = pipeline.get_by_name(OPK_RESULT_PROVIDER)
+                if opk_comm is None or not GObject.signal_lookup(
+                    "serialize-results", opk_comm
+                ):
+                    raise PipelineError(
+                        "Result export requires OPK 0.1.5 opkcomm with serialize-results"
+                    )
+                reader = ResultReader(sink, opk_comm, self._dispatcher)
         except Exception as error:
             event_sink(
                 RuntimePipelineEvent(
@@ -234,9 +245,7 @@ class GStreamerRuntime:
             bus=bus,
             session_id=session_id,
             event_sink=event_sink,
-            result_reader=(
-                ResultReader(sink, self._dispatcher) if sink is not None else None
-            ),
+            result_reader=reader,
         )
         self._pipelines[session_id] = managed
 

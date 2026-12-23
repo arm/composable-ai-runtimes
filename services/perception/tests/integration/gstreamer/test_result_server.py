@@ -15,7 +15,7 @@ import iceoryx2 as iox
 import pytest
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst
+from gi.repository import GLib, Gst
 
 from perception_service.errors import ResourceExhaustedError
 from perception_service.generated.inference_result.v1.PerceptionInferenceResult import (
@@ -245,16 +245,15 @@ def test_retained_response_survives_channel_reuse(
 
 
 def test_oversized_frame_returns_resource_exhausted(
-    perception_result_server: PerceptionResultServer,
+    perception_result_server: PerceptionResultServer, empty_results: GLib.Bytes
 ) -> None:
     Gst.init(None)
     caps = Gst.Caps.from_string(
         "video/x-raw,format=RGBA,width=1024,height=512,framerate=30/1"
     )
     sample = Gst.Sample.new(Gst.Buffer.new(), caps, None, None)
-    reader = Mock(
-        pull_sample=Mock(return_value=GstSampleRead(GstSampleReadStatus.SAMPLE, sample))
-    )
+    read = GstSampleRead(GstSampleReadStatus.SAMPLE, sample, empty_results)
+    reader = Mock(pull_sample=Mock(return_value=read))
     session_id = uuid4().hex
     perception_result_server.open_session(session_id, reader)
     with (
@@ -406,7 +405,9 @@ def test_concurrent_close_waits_for_shutdown(monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.mark.parametrize("include_frame", [True, False])
 def test_frame_request_survives_endpoint_stop(
-    perception_result_server: PerceptionResultServer, include_frame: bool
+    perception_result_server: PerceptionResultServer,
+    include_frame: bool,
+    empty_results: GLib.Bytes,
 ) -> None:
     Gst.init(None)
     caps = Gst.Caps.from_string(
@@ -417,9 +418,8 @@ def test_frame_request_survives_endpoint_stop(
     buffer.fill(0, b"abcdef__")
     buffer.pts = 0
     sample = Gst.Sample.new(buffer, caps, None, None)
-    reader = Mock(
-        pull_sample=Mock(return_value=GstSampleRead(GstSampleReadStatus.SAMPLE, sample))
-    )
+    read = GstSampleRead(GstSampleReadStatus.SAMPLE, sample, empty_results)
+    reader = Mock(pull_sample=Mock(return_value=read))
     session_id = uuid4().hex
     perception_result_server.open_session(session_id, reader)
     with (
@@ -433,6 +433,7 @@ def test_frame_request_survives_endpoint_stop(
         assert reply.Status() == ReplyStatus.Ok
         sample_info = reply.Sample()
         assert sample_info is not None and sample_info.PtsNs() == 0
+        assert bytes(reply.OpkResultPacketAsNumpy()) == empty_results.get_data()
         frame = reply.Frame()
         if include_frame:
             assert frame is not None

@@ -8,9 +8,10 @@ Callers must discard a builder if serialization raises.
 
 import flatbuffers
 import gi
+from loguru import logger
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst
+from gi.repository import GLib, Gst
 
 from perception_service.errors import FailedPreconditionError, ResourceExhaustedError
 from perception_service.generated.inference_result.v1 import (
@@ -39,24 +40,35 @@ _PIXEL_FORMATS = {
 def build_perception_result_reply_from_gst_sample(
     builder: flatbuffers.Builder,
     gst_sample: Gst.Sample,
+    opk_result_packet: GLib.Bytes | None,
     *,
     include_frame: bool,
-    max_packed_frame_bytes: int | None = None,
+    max_payload_bytes: int | None = None,
 ) -> int:
     gst_buffer = gst_sample.get_buffer()
     if gst_buffer is None:
+        return _build_error_reply(builder, ReplyStatus.ReplyStatus.InternalError)
+    if opk_result_packet is None:
+        return _build_error_reply(builder, ReplyStatus.ReplyStatus.ResultsUnavailable)
+    if max_payload_bytes is not None:
+        max_payload_bytes -= opk_result_packet.get_size()
+        if max_payload_bytes < 0:
+            return _build_error_reply(
+                builder, ReplyStatus.ReplyStatus.ResourceExhausted
+            )
+    packet = opk_result_packet.get_data()
+    if not packet:
         return _build_error_reply(builder, ReplyStatus.ReplyStatus.InternalError)
     presentation_time_ns = gst_buffer.pts
     if presentation_time_ns == Gst.CLOCK_TIME_NONE:
         presentation_time_ns = None
 
-    if not include_frame:
-        return _build_success_reply(builder, presentation_time_ns, None)
-
+    packed_frame = None
     try:
-        packed_frame = pack_sample(
-            gst_sample, max_packed_frame_bytes=max_packed_frame_bytes
-        )
+        if include_frame:
+            packed_frame = pack_sample(
+                gst_sample, max_packed_frame_bytes=max_payload_bytes
+            )
     except ResourceExhaustedError:
         return _build_error_reply(builder, ReplyStatus.ReplyStatus.ResourceExhausted)
     except ValueError:
@@ -65,7 +77,7 @@ def build_perception_result_reply_from_gst_sample(
         raise
     except Exception:
         return _build_error_reply(builder, ReplyStatus.ReplyStatus.InternalError)
-    return _build_success_reply(builder, presentation_time_ns, packed_frame)
+    return _build_success_reply(builder, presentation_time_ns, packet, packed_frame)
 
 
 def pull_gst_sample_and_build_perception_result_reply(
@@ -74,7 +86,7 @@ def pull_gst_sample_and_build_perception_result_reply(
     frame_wait_timeout_ns: int,
     *,
     include_frame: bool,
-    max_packed_frame_bytes: int | None = None,
+    max_payload_bytes: int | None = None,
 ) -> int:
     """Select a real sample with the timed reader, then build its reply."""
     if not 0 <= frame_wait_timeout_ns < Gst.CLOCK_TIME_NONE:
@@ -88,6 +100,7 @@ def pull_gst_sample_and_build_perception_result_reply(
     except MemoryError:
         raise
     except Exception:
+        logger.exception("Could not read the sample and serialize OPK results")
         return _build_error_reply(builder, ReplyStatus.ReplyStatus.InternalError)
     if sample_read.status != GstSampleReadStatus.SAMPLE:
         return _build_error_reply(builder, ReplyStatus.ReplyStatus.NotReady)
@@ -96,16 +109,19 @@ def pull_gst_sample_and_build_perception_result_reply(
     return build_perception_result_reply_from_gst_sample(
         builder,
         sample_read.sample,
+        sample_read.opk_result_packet,
         include_frame=include_frame,
-        max_packed_frame_bytes=max_packed_frame_bytes,
+        max_payload_bytes=max_payload_bytes,
     )
 
 
 def _build_success_reply(
     builder: flatbuffers.Builder,
     presentation_time_ns: int | None,
+    packet: bytes,
     packed_frame: PackedFrame | None,
 ) -> int:
+    packet_offset = builder.CreateByteVector(packet)
     frame_table_offset = None
     if packed_frame is not None:
         pixel_vector_offset = builder.CreateByteVector(packed_frame.pixels)
@@ -124,6 +140,7 @@ def _build_success_reply(
     Reply.PerceptionInferenceResultStart(builder)
     Reply.PerceptionInferenceResultAddStatus(builder, ReplyStatus.ReplyStatus.Ok)
     Reply.PerceptionInferenceResultAddSample(builder, sample_info_offset)
+    Reply.PerceptionInferenceResultAddOpkResultPacket(builder, packet_offset)
     if frame_table_offset is not None:
         Reply.PerceptionInferenceResultAddFrame(builder, frame_table_offset)
     return Reply.PerceptionInferenceResultEnd(builder)

@@ -4,8 +4,18 @@
 
 from collections.abc import Iterator
 
+import gi
 import pytest
 from loguru import logger
+from open_perception_kit import packet
+
+gi.require_version("GLib", "2.0")
+from gi.repository import GLib
+
+
+@pytest.fixture(scope="session")
+def empty_results() -> GLib.Bytes:
+    return GLib.Bytes.new(packet.Envelope().serialize())
 
 
 @pytest.fixture
