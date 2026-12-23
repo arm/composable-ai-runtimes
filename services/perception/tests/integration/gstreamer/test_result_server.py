@@ -1,11 +1,9 @@
 # SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 # SPDX-License-Identifier: Apache-2.0
 
-import ctypes
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 from threading import Event
 from unittest.mock import Mock
 from uuid import uuid4
@@ -36,6 +34,7 @@ from perception_service.pipeline_manager import PipelineEvent
 from perception_service.pipeline_resources import pipeline_resources
 from perception_service.pipeline_types import PipelineState
 
+from ...result_client import open_client, request_and_retain_response, send_request
 from .test_result_reader import PIPELINE
 
 pytestmark = pytest.mark.integration
@@ -64,54 +63,6 @@ def perception_result_server(
         yield server
     finally:
         server.close()
-
-
-def receive(pending: iox.PendingResponse) -> iox.Response:
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline:
-        response = pending.receive()
-        if response is not None:
-            return response
-        time.sleep(0.001)
-    raise AssertionError("native response timed out")
-
-
-@contextmanager
-def open_client(session_id: str) -> Iterator[iox.Client]:
-    node = iox.NodeBuilder.new().create(iox.ServiceType.Ipc)
-    client = (
-        node.service_builder(iox.ServiceName.new(session_id))
-        .request_response(ctypes.c_bool, iox.Slice[ctypes.c_uint8])
-        .open()
-        .client_builder()
-        .max_active_requests(1)
-        .create()
-    )
-    try:
-        yield client
-    finally:
-        client.delete()
-
-
-def send_request(client: iox.Client, include_frame: bool = True) -> iox.PendingResponse:
-    request = client.loan_uninit()
-    request.payload().contents.value = include_frame
-    return request.assume_init().send()
-
-
-@contextmanager
-def request_and_retain_response(
-    client: iox.Client, include_frame: bool = True
-) -> Iterator[iox.Response]:
-    pending = send_request(client, include_frame)
-    try:
-        response = receive(pending)
-    finally:
-        pending.delete()
-    try:
-        yield response
-    finally:
-        response.delete()
 
 
 def mock_reader_returning_timeout() -> Mock:

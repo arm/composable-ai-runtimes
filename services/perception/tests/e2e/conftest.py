@@ -35,9 +35,7 @@ def compose_command(*arguments: str) -> subprocess.CompletedProcess[str]:
 
 
 def compose_service_address(service: str, container_port: int) -> tuple[str, int]:
-    address = compose_command(
-        "port", service, str(container_port)
-    ).stdout.strip()
+    address = compose_command("port", service, str(container_port)).stdout.strip()
     host, separator, port = address.rpartition(":")
     if not separator or not host or not port.isdecimal():
         raise RuntimeError(
@@ -60,6 +58,8 @@ def e2e_grpc_address(
     if getattr(request, "param", None) == "empty-models":
         tmp_path.chmod(0o755)
         monkeypatch.setenv("PERCEPTION_E2E_MODELS", str(tmp_path))
+    if getattr(request, "param", None) == "frame-access":
+        monkeypatch.setenv("FRAME_TEST_SOURCE", "red")
     os.environ.setdefault("COMPOSE_PROJECT_NAME", f"perception-e2e-{os.getpid()}")
     try:
         try:

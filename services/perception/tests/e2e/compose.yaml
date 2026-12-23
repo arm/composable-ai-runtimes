@@ -24,6 +24,7 @@ services:
         protocol: tcp
 
   perception-service:
+    shm_size: 256m
     image: ${PERCEPTION_E2E_IMAGE:-perception-service:e2e}
     platform: ${PERCEPTION_E2E_PLATFORM:-linux/arm64}
     ports: !override
@@ -40,7 +41,23 @@ services:
     volumes:
       - ${PERCEPTION_E2E_MODELS:-perception-e2e-models}:/models:ro
 
+  frame-client:
+    profiles: [frame-access]
+    platform: ${PERCEPTION_E2E_PLATFORM:-linux/arm64}
+    build:
+      context: .
+      dockerfile: tests/integration/Dockerfile
+      additional_contexts:
+        workspace: ../..
+        production: service:perception-service
+    ipc: service:perception-service
+    volumes:
+      - perception-results-ipc:/tmp/iceoryx2
+    command: ["-m", "e2e", "tests/e2e/frame_access.py"]
+
   pipewire-source:
+    environment:
+      FRAME_TEST_SOURCE: ${FRAME_TEST_SOURCE:-jpeg}
     image: ${PERCEPTION_E2E_PIPEWIRE_IMAGE:-perception-pipewire-source:e2e}
     platform: ${PERCEPTION_E2E_PLATFORM:-linux/arm64}
     build:
