@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 # SPDX-License-Identifier: Apache-2.0
 
-import gc
 from collections.abc import Callable
 from types import SimpleNamespace
 
@@ -12,7 +11,7 @@ gi.require_version("Gst", "1.0")
 gi.require_version("GstVideo", "1.0")
 from gi.repository import Gst, GstVideo
 
-from perception_service.gstreamer.frame_layout import pack_sample
+from perception_service.gstreamer.frame_layout import map_sample
 
 pytestmark = pytest.mark.integration
 
@@ -61,17 +60,19 @@ def sample_with_layout(
     return Gst.Sample.new(buffer, caps, None, None)
 
 
+def packed_pixels(sample: Gst.Sample) -> bytearray:
+    with map_sample(sample) as frame:
+        pixels = bytearray(frame.size)
+        frame.write_into(memoryview(pixels))
+    return pixels
+
+
 def test_packs_a_selected_sample() -> None:
     sample = sample_with_layout("RGB", b"abcdef", width=2, height=1, stride=6)
 
-    frame = pack_sample(sample)
-
-    assert (frame.width, frame.height, frame.format, frame.pixels) == (
-        2,
-        1,
-        "RGB",
-        b"abcdef",
-    )
+    with map_sample(sample) as frame:
+        assert (frame.width, frame.height, frame.format) == (2, 1, "RGB")
+        assert frame.data == b"abcdef"
 
 
 @pytest.mark.parametrize(
@@ -89,17 +90,17 @@ def test_preserves_channel_order(format_name: str, pixels: bytes) -> None:
         format_name, pixels, width=2, height=1, stride=len(pixels)
     )
 
-    assert pack_sample(sample).pixels == pixels
+    assert packed_pixels(sample) == pixels
 
 
-def test_pixels_remain_owned_after_sample_release() -> None:
+def test_borrowed_view_expires_when_mapping_closes() -> None:
     sample = sample_with_layout("RGB", b"abcdef", width=2, height=1, stride=6)
-    frame = pack_sample(sample)
+    with map_sample(sample) as frame:
+        view = frame.data
+        assert view.nbytes == 6
 
-    del sample
-    gc.collect()
-
-    assert isinstance(frame.pixels, bytearray) and frame.pixels == b"abcdef"
+    with pytest.raises(ValueError):
+        _ = view.nbytes
 
 
 @pytest.mark.parametrize(
@@ -113,7 +114,7 @@ def test_packs_rows_without_requiring_trailing_padding(
     stride: int, offset: int, pixels: bytes, expected: bytes
 ) -> None:
     sample = sample_with_layout("RGB", pixels, stride=stride, offset=offset)
-    assert pack_sample(sample).pixels == expected
+    assert packed_pixels(sample) == expected
 
 
 @pytest.mark.parametrize(
@@ -139,7 +140,7 @@ def test_rejects_invalid_plane_bounds_without_unsafe_native_metadata(
     sample = sample_with_layout("RGB", b"abcdef__ABCDEF__", stride=8)
 
     with pytest.raises(ValueError, match=message):
-        pack_sample(sample)
+        packed_pixels(sample)
 
 
 def test_rejects_interlaced_video() -> None:
@@ -147,7 +148,7 @@ def test_rejects_interlaced_video() -> None:
         "RGB", b"abcdefABCDEF", stride=6, flags=GstVideo.VideoFrameFlags.INTERLACED
     )
     with pytest.raises(ValueError, match="interlaced"):
-        pack_sample(sample)
+        packed_pixels(sample)
 
 
 def test_rejects_multi_memory_video(make_caps: Callable[[str], Gst.Caps]) -> None:
@@ -160,24 +161,24 @@ def test_rejects_multi_memory_video(make_caps: Callable[[str], Gst.Caps]) -> Non
     sample = Gst.Sample.new(buffer, caps, None, None)
 
     with pytest.raises(ValueError, match="multi-memory"):
-        pack_sample(sample)
+        packed_pixels(sample)
 
 
 def test_rejects_unsupported_format() -> None:
     sample = sample_with_layout("I420", b"012345678901", stride=2)
     with pytest.raises(ValueError, match="unsupported"):
-        pack_sample(sample)
+        packed_pixels(sample)
 
 
 def test_rejects_missing_caps() -> None:
     with pytest.raises(ValueError, match="caps"):
-        pack_sample(Gst.Sample.new(Gst.Buffer.new(), None, None, None))
+        packed_pixels(Gst.Sample.new(Gst.Buffer.new(), None, None, None))
 
 
 def test_rejects_invalid_video_caps(make_caps: Callable[[str], Gst.Caps]) -> None:
     caps = make_caps("video/x-raw,format=RGB,width=2,framerate=30/1")
     with pytest.raises(ValueError, match="sample has invalid video caps") as error:
-        pack_sample(Gst.Sample.new(Gst.Buffer.new(), caps, None, None))
+        packed_pixels(Gst.Sample.new(Gst.Buffer.new(), caps, None, None))
     assert isinstance(error.value.__cause__, TypeError)
 
 
@@ -190,9 +191,7 @@ def test_caps_only_layout_uses_video_info_stride(
     buffer = Gst.Buffer.new_allocate(None, info.size, None)
     assert buffer is not None
     buffer.fill(0, b"abcdef__ABCDEF__")
-    assert (
-        pack_sample(Gst.Sample.new(buffer, caps, None, None)).pixels == b"abcdefABCDEF"
-    )
+    assert packed_pixels(Gst.Sample.new(buffer, caps, None, None)) == b"abcdefABCDEF"
 
 
 def test_failed_second_map_releases_video_frame(
@@ -212,7 +211,7 @@ def test_failed_second_map_releases_video_frame(
     sample = sample_with_layout("RGB", b"abcdefABCDEF", stride=6)
 
     with pytest.raises(ValueError, match="cannot map video buffer"):
-        pack_sample(sample)
+        packed_pixels(sample)
     assert len(frame_unmaps) == 1 and not buffer_unmaps
 
 
@@ -239,5 +238,5 @@ def test_copied_map_representation_is_rejected_and_unmapped(
     sample = sample_with_layout("RGB", b"abcdefABCDEF", stride=6)
 
     with pytest.raises(ValueError, match="borrowed read-only"):
-        pack_sample(sample)
+        packed_pixels(sample)
     assert len(unmapped) == 1

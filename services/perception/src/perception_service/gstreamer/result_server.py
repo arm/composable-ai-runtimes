@@ -4,6 +4,7 @@
 import ctypes
 import os
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from threading import Event, Lock, Thread
 from typing import Self
@@ -17,10 +18,10 @@ gi.require_version("Gst", "1.0")
 from gi.repository import Gst
 
 from perception_service.errors import ResourceExhaustedError
-from perception_service.generated.inference_result.v1.ReplyStatus import ReplyStatus
 from perception_service.gstreamer.reply_builder import (
-    pull_gst_sample_and_build_perception_result_reply,
-    serialize_error_reply,
+    PreparedReply,
+    prepare_reply,
+    pull_sample,
 )
 from perception_service.gstreamer.result_reader import ResultReader
 
@@ -200,53 +201,33 @@ class PerceptionResultEndpoint:
         return not self._stop.is_set() and active.is_connected
 
     def _reply(self, active: iox.ActiveRequest) -> None:
-        include_frame = active.payload().contents.value
+        loan = None
         try:
-            reply = self._build_reply(include_frame)
-        except MemoryError:
-            raise
-        except (ResourceExhaustedError, flatbuffers.builder.BuilderSizeError) as exc:
-            logger.error(
-                "result endpoint {} reply too large: {}", self._session_id, exc
-            )
-            reply = serialize_error_reply(ReplyStatus.ResourceExhausted)
-        except Exception:
-            logger.exception(
-                "result endpoint {} failed to build reply", self._session_id
-            )
-            reply = serialize_error_reply(ReplyStatus.InternalError)
+            with self._build_reply(active.payload().contents.value) as reply:
+                if not self._can_reply(active):
+                    return
+                loan = active.loan_slice_uninit(reply.size)
+                with loan.payload().as_memory_view().cast("B") as destination:
+                    reply.write_into(destination)
 
-        self._send_reply(active, reply)
-
-    def _build_reply(self, include_frame: bool) -> memoryview:
-        builder = self._builder
-        builder.Clear()
-        reply_offset = pull_gst_sample_and_build_perception_result_reply(
-            builder,
-            self._reader,
-            self._settings.sample_wait_ns,
-            include_frame=include_frame,
-            max_payload_bytes=self._settings.max_reply_bytes,
-        )
-        builder.Finish(reply_offset)
-        reply = memoryview(builder.Bytes)[builder.Head() :]
-        if len(reply) > self._settings.max_reply_bytes:
-            raise ResourceExhaustedError("serialized result exceeds response capacity")
-        return reply
-
-    def _send_reply(self, active: iox.ActiveRequest, reply: memoryview) -> None:
-        loan = active.loan_slice_uninit(len(reply))
-        try:
-            with loan.payload().as_memory_view().cast("B") as destination:
-                destination[:] = reply
-            # Recheck after copying the response into shared memory.
             if self._can_reply(active):
                 loan.assume_init().send()
             else:
                 loan.delete()
         except BaseException:
-            loan.delete()
+            if loan is not None:
+                loan.delete()
             raise
+
+    def _build_reply(
+        self, include_frame: bool
+    ) -> AbstractContextManager[PreparedReply]:
+        return prepare_reply(
+            self._builder,
+            pull_sample(self._reader, self._settings.sample_wait_ns),
+            include_frame=include_frame,
+            max_reply_bytes=self._settings.max_reply_bytes,
+        )
 
     def request_stop(self) -> None:
         self._stop.set()

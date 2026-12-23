@@ -21,8 +21,8 @@ from perception_service.generated.inference_result.v1.PixelFormat import PixelFo
 from perception_service.generated.inference_result.v1.ReplyStatus import ReplyStatus
 from perception_service.errors import FailedPreconditionError, ResourceExhaustedError
 from perception_service.gstreamer.reply_builder import (
-    build_perception_result_reply_from_gst_sample,
-    pull_gst_sample_and_build_perception_result_reply,
+    prepare_reply,
+    pull_sample,
 )
 from perception_service.gstreamer.result_reader import (
     GstSampleRead,
@@ -44,12 +44,26 @@ from .runtime_test_support import create_runtime
 pytestmark = pytest.mark.integration
 
 
-def finish_and_read_reply(
-    builder: flatbuffers.Builder, offset: int
+def read_reply(
+    selected: GstSampleRead | int,
+    *,
+    include_frame: bool = True,
+    max_reply_bytes: int = 1 << 20,
+    builder: flatbuffers.Builder | None = None,
 ) -> PerceptionInferenceResult:
-    assert not builder.finished
-    builder.Finish(offset)
-    return PerceptionInferenceResult.GetRootAs(builder.Output())
+    with prepare_reply(
+        builder if builder is not None else flatbuffers.Builder(0),
+        selected,
+        include_frame=include_frame,
+        max_reply_bytes=max_reply_bytes,
+    ) as reply:
+        payload = bytearray(reply.size)
+        reply.write_into(memoryview(payload))
+    return PerceptionInferenceResult.GetRootAs(payload)
+
+
+def selected_frame(sample: Gst.Sample, empty_results: GLib.Bytes) -> GstSampleRead:
+    return GstSampleRead(GstSampleReadStatus.SAMPLE, sample, empty_results)
 
 
 @pytest.mark.parametrize(
@@ -68,13 +82,7 @@ def test_selected_frame_has_exact_format_and_pixels(
     sample = sample_with_layout(
         gst_format, pixels, width=2, height=1, stride=len(pixels)
     )
-    builder = flatbuffers.Builder(0)
-    reply = finish_and_read_reply(
-        builder,
-        build_perception_result_reply_from_gst_sample(
-            builder, sample, empty_results, include_frame=True
-        ),
-    )
+    reply = read_reply(selected_frame(sample, empty_results))
 
     frame = reply.Frame()
     assert frame is not None
@@ -97,13 +105,7 @@ def test_results_only_preserves_zero_and_missing_pts(
     assert writable is not None
     writable.pts = pts
     sample = Gst.Sample.new(writable, sample.get_caps(), None, None)
-    builder = flatbuffers.Builder(0)
-    reply = finish_and_read_reply(
-        builder,
-        build_perception_result_reply_from_gst_sample(
-            builder, sample, empty_results, include_frame=False
-        ),
-    )
+    reply = read_reply(selected_frame(sample, empty_results), include_frame=False)
 
     sample_info = reply.Sample()
     assert sample_info is not None and sample_info.PtsNs() == (
@@ -126,16 +128,10 @@ def test_results_only_ignores_unsupported_caps_and_never_packs(
         writable, Gst.Caps.from_string("application/x-test"), None, None
     )
     monkeypatch.setattr(
-        "perception_service.gstreamer.reply_builder.pack_sample",
+        "perception_service.gstreamer.reply_builder.map_sample",
         lambda *_args, **_kwargs: pytest.fail("packed results-only sample"),
     )
-    builder = flatbuffers.Builder(0)
-    reply = finish_and_read_reply(
-        builder,
-        build_perception_result_reply_from_gst_sample(
-            builder, sample, empty_results, include_frame=False
-        ),
-    )
+    reply = read_reply(selected_frame(sample, empty_results), include_frame=False)
     sample_info = reply.Sample()
     assert sample_info is not None and sample_info.PtsNs() == 42
     assert reply.Frame() is None
@@ -147,13 +143,7 @@ def test_results_only_ignores_unsupported_caps_and_never_packs(
 )
 def test_no_sample_has_no_payload(status: GstSampleReadStatus) -> None:
     reader = Mock(pull_sample=Mock(return_value=GstSampleRead(status)))
-    builder = flatbuffers.Builder(0)
-    reply = finish_and_read_reply(
-        builder,
-        pull_gst_sample_and_build_perception_result_reply(
-            builder, reader, 0, include_frame=False
-        ),
-    )
+    reply = read_reply(pull_sample(reader, 0), include_frame=False)
     assert reply.Status() == ReplyStatus.NotReady
     assert reply.Sample() is None and reply.Frame() is None
     assert reply.OpkResultPacketIsNone()
@@ -169,13 +159,7 @@ def test_no_sample_has_no_payload(status: GstSampleReadStatus) -> None:
 )
 def test_reader_failure_status(failure: Exception, status: int) -> None:
     reader = Mock(pull_sample=Mock(side_effect=failure))
-    builder = flatbuffers.Builder(0)
-    reply = finish_and_read_reply(
-        builder,
-        pull_gst_sample_and_build_perception_result_reply(
-            builder, reader, 0, include_frame=False
-        ),
-    )
+    reply = read_reply(pull_sample(reader, 0), include_frame=False)
     assert reply.Status() == status
     assert reply.Sample() is None and reply.Frame() is None
     assert reply.OpkResultPacketIsNone()
@@ -185,16 +169,7 @@ def test_missing_metadata_omits_all_payloads() -> None:
     with create_runtime() as runtime:
         runtime.start_pipeline("first", PIPELINE)
         push_test_frame(get_test_source(runtime))
-        builder = flatbuffers.Builder(0)
-        reply = finish_and_read_reply(
-            builder,
-            pull_gst_sample_and_build_perception_result_reply(
-                builder,
-                get_test_reader(runtime),
-                Gst.SECOND,
-                include_frame=True,
-            ),
-        )
+        reply = read_reply(pull_sample(get_test_reader(runtime), Gst.SECOND))
     assert reply.Status() == ReplyStatus.ResultsUnavailable
     assert reply.Sample() is None and reply.Frame() is None
     assert reply.OpkResultPacketIsNone()
@@ -214,13 +189,7 @@ def test_invalid_serialization_omits_all_payloads(
     reader = ResultReader(
         Mock(try_pull_sample=Mock(return_value=sample)), provider, Mock()
     )
-    builder = flatbuffers.Builder(0)
-    reply = finish_and_read_reply(
-        builder,
-        pull_gst_sample_and_build_perception_result_reply(
-            builder, reader, 0, include_frame=True
-        ),
-    )
+    reply = read_reply(pull_sample(reader, 0))
     provider.emit.assert_called_once_with("serialize-results", sample.get_buffer())
     assert reply.Status() == ReplyStatus.InternalError
     assert reply.Sample() is None and reply.Frame() is None
@@ -232,16 +201,10 @@ def test_packet_and_pixels_share_the_limit(
     include_frame: bool, remaining: int, empty_results: GLib.Bytes
 ) -> None:
     sample = sample_with_layout("RGB", b"abcdef", width=2, height=1, stride=6)
-    builder = flatbuffers.Builder(0)
-    reply = finish_and_read_reply(
-        builder,
-        build_perception_result_reply_from_gst_sample(
-            builder,
-            sample,
-            empty_results,
-            include_frame=include_frame,
-            max_payload_bytes=empty_results.get_size() + remaining,
-        ),
+    reply = read_reply(
+        selected_frame(sample, empty_results),
+        include_frame=include_frame,
+        max_reply_bytes=empty_results.get_size() + remaining,
     )
     assert reply.Status() == ReplyStatus.ResourceExhausted
     assert reply.Sample() is None and reply.Frame() is None
@@ -250,30 +213,23 @@ def test_packet_and_pixels_share_the_limit(
 
 def test_unsupported_layout(empty_results: GLib.Bytes) -> None:
     sample = sample_with_layout("RGB", b"abc", width=2, height=1)
-    builder = flatbuffers.Builder(0)
-    reply = finish_and_read_reply(
-        builder,
-        build_perception_result_reply_from_gst_sample(
-            builder, sample, empty_results, include_frame=True
-        ),
-    )
+    reply = read_reply(selected_frame(sample, empty_results))
     assert reply.Status() == ReplyStatus.UnsupportedFrame and reply.Sample() is None
 
 
-def test_flatbuffers_capacity_failure_propagates(
+def test_flatbuffers_capacity_failure_returns_resource_exhausted(
     monkeypatch: pytest.MonkeyPatch, empty_results: GLib.Bytes
 ) -> None:
     sample = sample_with_layout("GRAY8", bytes(127), width=127, height=1, stride=127)
     monkeypatch.setattr(flatbuffers.Builder, "MAX_BUFFER_SIZE", 64)
     builder = flatbuffers.Builder(0)
-    with pytest.raises(flatbuffers.builder.BuilderSizeError):
-        build_perception_result_reply_from_gst_sample(
-            builder, sample, empty_results, include_frame=True
-        )
+    reply = read_reply(selected_frame(sample, empty_results), builder=builder)
+    assert reply.Status() == ReplyStatus.ResourceExhausted
+    assert reply.Frame() is None
     assert not builder.finished
 
 
-def test_post_write_failure_propagates(
+def test_builder_recovers_after_partial_write(
     monkeypatch: pytest.MonkeyPatch, empty_results: GLib.Bytes
 ) -> None:
     sample = sample_with_layout("RGB", b"abcdef", width=2, height=1, stride=6)
@@ -282,14 +238,18 @@ def test_post_write_failure_propagates(
     def fail(*_args: object) -> None:
         raise RuntimeError("builder failed")
 
-    monkeypatch.setattr(
-        "perception_service.gstreamer.reply_builder.Frame.FrameAddData", fail
-    )
-    with pytest.raises(RuntimeError, match="builder failed"):
-        build_perception_result_reply_from_gst_sample(
-            builder, sample, empty_results, include_frame=True
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "perception_service.gstreamer.reply_builder.Frame.FrameAddData", fail
         )
-    assert builder.Offset() > 0 and not builder.finished
+        reply = read_reply(selected_frame(sample, empty_results), builder=builder)
+        assert reply.Status() == ReplyStatus.InternalError
+        assert reply.Frame() is None
+
+    recovered = read_reply(selected_frame(sample, empty_results), builder=builder)
+    assert recovered.Status() == ReplyStatus.Ok
+    frame = recovered.Frame()
+    assert frame is not None and bytes(frame.DataAsNumpy()) == b"abcdef"
 
 
 @pytest.mark.parametrize("include_frame", [False, True])
@@ -306,12 +266,8 @@ def test_native_reader_matches_results_to_each_frame(include_frame: bool) -> Non
             caps.set_value("format", gst_format)
             source.set_property("caps", caps)
             push_test_frame(source, pts, pixels)
-            builder = flatbuffers.Builder(0)
-            reply = finish_and_read_reply(
-                builder,
-                pull_gst_sample_and_build_perception_result_reply(
-                    builder, reader, Gst.SECOND, include_frame=include_frame
-                ),
+            reply = read_reply(
+                pull_sample(reader, Gst.SECOND), include_frame=include_frame
             )
             assert reply.Status() == ReplyStatus.Ok
             sample_info = reply.Sample()

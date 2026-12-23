@@ -18,16 +18,33 @@ _CHANNELS_PER_PIXEL = {"BGRA": 4, "RGBA": 4, "RGB": 3, "BGR": 3, "GRAY8": 1}
 
 
 @dataclass(frozen=True)
-class PackedFrame:
+class MappedFrame:
     width: int
     height: int
     format: str
-    pixels: bytearray
+    data: memoryview
+    stride: int
+    row_bytes: int
+
+    @property
+    def size(self) -> int:
+        return self.row_bytes * self.height
+
+    def write_into(self, destination: memoryview) -> None:
+        if self.stride == self.row_bytes:
+            destination[:] = self.data
+            return
+        for row in range(self.height):
+            start = row * self.stride
+            destination[row * self.row_bytes : (row + 1) * self.row_bytes] = self.data[
+                start : start + self.row_bytes
+            ]
 
 
-def pack_sample(
+@contextmanager
+def map_sample(
     sample: Gst.Sample, *, max_packed_frame_bytes: int | None = None
-) -> PackedFrame:
+) -> Iterator[MappedFrame]:
     caps = sample.get_caps()
     buffer = sample.get_buffer()
     if caps is None or buffer is None:
@@ -53,13 +70,6 @@ def pack_sample(
     ):
         raise ResourceExhaustedError("packed frame exceeds response capacity")
 
-    pixels = _pack_buffer_rows(buffer, info, row_bytes)
-    return PackedFrame(info.width, info.height, format_name, pixels)
-
-
-def _pack_buffer_rows(
-    buffer: Gst.Buffer, info: GstVideo.VideoInfo, row_bytes: int
-) -> bytearray:
     stride, offset, last_row_end = _validate_and_parse_buffer_layout(
         info, buffer, row_bytes
     )
@@ -76,15 +86,10 @@ def _pack_buffer_rows(
                 f"video plane exceeds mapped buffer: needs {last_row_end} bytes, has {len(data)}"
             )
 
-        pixels = bytearray(row_bytes * info.height)
-        # Write through a view to avoid bytearray slice assignment's temporary copy.
-        destination = memoryview(pixels)
-        for row in range(info.height):
-            start = offset + row * stride
-            destination[row * row_bytes : (row + 1) * row_bytes] = data[
-                start : start + row_bytes
-            ]
-        return pixels
+        with data[offset:last_row_end] as plane:
+            yield MappedFrame(
+                info.width, info.height, format_name, plane, stride, row_bytes
+            )
 
 
 @contextmanager
