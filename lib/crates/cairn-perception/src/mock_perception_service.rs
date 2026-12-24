@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-#[cfg(feature = "perception-results")]
-use iceoryx2::prelude::{NodeBuilder, ServiceName, ipc_threadsafe};
-#[cfg(feature = "perception-results")]
-use iceoryx2::service::port_factory::request_response::PortFactory;
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::oneshot;
@@ -22,9 +18,6 @@ use crate::perception::{
     PerceptionSession as ProtoPerceptionSession, SessionSnapshot as ProtoSessionSnapshot,
     StopSessionRequest, ValidateWorkflowResponse,
 };
-
-#[cfg(feature = "perception-results")]
-type IceoryxService = PortFactory<ipc_threadsafe::Service, bool, (), [u8], ()>;
 
 #[derive(Clone)]
 pub(crate) enum MockValidationResponse {
@@ -224,8 +217,6 @@ impl ProtoPerceptionService for MockPerceptionService {
 }
 
 pub(crate) struct MockServerHandle {
-    #[cfg(feature = "perception-results")]
-    iceoryx_services: Mutex<Vec<IceoryxService>>,
     endpoint: String,
     get_response: Arc<Mutex<Option<MockGetResponse>>>,
     get_request: Arc<Mutex<Option<GetSessionRequest>>>,
@@ -245,40 +236,11 @@ pub(crate) struct MockServerHandle {
 }
 
 impl MockServerHandle {
-    #[cfg(feature = "perception-results")]
-    pub(crate) fn create_iceoryx_service(&self, id: &str) {
-        if id.is_empty() {
-            return;
-        }
-        let node = NodeBuilder::new()
-            .create::<ipc_threadsafe::Service>()
-            .expect("failed to create test iceoryx node");
-        let service = node
-            .service_builder(&ServiceName::new(id).expect("invalid test session ID"))
-            .request_response::<bool, [u8]>()
-            .max_nodes(64)
-            .max_clients(32)
-            .open_or_create()
-            .expect("failed to create test iceoryx service");
-        self.iceoryx_services
-            .lock()
-            .expect("iceoryx fixture mutex poisoned")
-            .push(service);
-    }
-
     pub(crate) fn endpoint(&self) -> &str {
         &self.endpoint
     }
 
     pub(crate) fn set_get_response(&self, response: MockGetResponse) {
-        #[cfg(feature = "perception-results")]
-        if let MockGetResponse::Success(session) = &response {
-            self.create_iceoryx_service(&session.id);
-        }
-        self.set_get_response_for_existing_session(response);
-    }
-
-    pub(crate) fn set_get_response_for_existing_session(&self, response: MockGetResponse) {
         *self
             .get_response
             .lock()
@@ -293,12 +255,6 @@ impl MockServerHandle {
     }
 
     pub(crate) fn set_list_response(&self, response: MockListResponse) {
-        #[cfg(feature = "perception-results")]
-        if let MockListResponse::Success(response) = &response {
-            for session in &response.sessions {
-                self.create_iceoryx_service(&session.id);
-            }
-        }
         *self
             .list_response
             .lock()
@@ -313,14 +269,6 @@ impl MockServerHandle {
     }
 
     pub(crate) fn set_deployment_response(&self, response: MockDeploymentResponse) {
-        #[cfg(feature = "perception-results")]
-        if let MockDeploymentResponse::Success(DeployWorkflowResponse {
-            outcome: Some(perception::deploy_workflow_response::Outcome::Accepted(accepted)),
-        }) = &response
-            && let Some(session) = &accepted.session
-        {
-            self.create_iceoryx_service(&session.id);
-        }
         *self
             .deployment_response
             .lock()
@@ -443,8 +391,6 @@ pub(crate) async fn start_mock_server() -> MockServerHandle {
     });
 
     MockServerHandle {
-        #[cfg(feature = "perception-results")]
-        iceoryx_services: Mutex::new(Vec::new()),
         endpoint,
         get_response,
         get_request,

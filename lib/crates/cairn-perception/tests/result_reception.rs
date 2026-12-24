@@ -21,7 +21,7 @@ use common::{
 use std::time::Duration;
 
 #[tokio::test]
-async fn receives_frame_bytes() {
+async fn receives_frame_bytes_after_initial_connection_failure() {
     let session_id = "8c5cf176-92ef-4c2a-a635-f315359ec430";
     let expected = [10, 20, 30, 40, 50, 60];
     let payload = payload(
@@ -33,9 +33,14 @@ async fn receives_frame_bytes() {
         }),
         None,
     );
-    let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let (session, grpc_server) = connect_test_session(session_id).await;
+    let first = session.get_result(true, Duration::from_secs(2)).await;
+    assert!(matches!(
+        first,
+        Err(PerceptionError::Transport(message)) if message.contains("RequestResponseOpenError::DoesNotExist")
+    ));
 
+    let iceoryx_server = MockIceoryxServer::start(session_id, &[MockResponse::Payload(payload)]);
     let response = session
         .get_result(true, Duration::from_secs(2))
         .await
@@ -497,6 +502,28 @@ async fn can_receive_frame_after_previous_request_times_out() {
     assert_eq!(frame.bytes(), expected);
 
     iceoryx_server.finish().await;
+    grpc_server.stop().await;
+}
+
+#[tokio::test]
+async fn concurrent_first_requests_share_one_client() {
+    let session_id = "68519a20-9178-42cc-8a27-a8ba42f31180";
+    let response = MockResponse::Payload(payload(None, None));
+    let responses = [response.clone(), response];
+    let iceoryx_server = MockIceoryxServer::start(session_id, &responses);
+    let (session, grpc_server) = connect_test_session(session_id).await;
+    let cloned = session.clone();
+    let timeout = Duration::from_secs(2);
+
+    tokio::try_join!(
+        session.get_result(true, timeout),
+        cloned.get_result(false, timeout),
+    )
+    .expect("both requests should succeed with one available client slot");
+
+    let mut requests = iceoryx_server.finish().await;
+    requests.sort();
+    assert_eq!(requests, [false, true]);
     grpc_server.stop().await;
 }
 

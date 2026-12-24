@@ -14,24 +14,33 @@ use crate::perception::{
 use crate::{PerceptionError, PerceptionSession, SessionSnapshot, SessionState, SessionStatus};
 
 #[cfg(feature = "perception-results")]
-#[tokio::test]
-async fn from_proto_rejects_a_missing_iceoryx_service() {
+pub(crate) fn session_without_grpc_server(id: &str) -> PerceptionSession {
     let channel = tonic::transport::Channel::from_static("http://127.0.0.1:1").connect_lazy();
     let client =
         crate::perception::perception_service_client::PerceptionServiceClient::new(channel);
-
-    let result = PerceptionSession::from_proto(
+    PerceptionSession::from_proto(
         ProtoPerceptionSession {
-            id: format!("missing-iceoryx-service-{}", std::process::id()),
+            id: id.to_owned(),
             ..Default::default()
         },
         client,
-    );
+    )
+    .expect("session construction should not require a running service")
+}
 
-    assert_eq!(
-        result.expect_err("missing iceoryx service must fail session construction"),
-        PerceptionError::Transport("RequestResponseOpenError::DoesNotExist".to_string()),
-    );
+#[cfg(feature = "perception-results")]
+#[tokio::test]
+async fn get_result_reports_a_missing_iceoryx_service() {
+    let id = format!("missing-iceoryx-service-{}", std::process::id());
+    let session = session_without_grpc_server(&id);
+
+    let Err(PerceptionError::Transport(message)) = session
+        .get_result(false, std::time::Duration::from_secs(1))
+        .await
+    else {
+        panic!("expected a transport error for the missing iceoryx2 service");
+    };
+    assert_eq!(message, "RequestResponseOpenError::DoesNotExist");
 }
 
 #[cfg(feature = "perception-results")]
@@ -47,19 +56,20 @@ async fn session_clones_share_the_iceoryx_client() {
         .request_response::<bool, [u8]>()
         .create()
         .unwrap();
-    let channel = tonic::transport::Channel::from_static("http://127.0.0.1:1").connect_lazy();
-    let client =
-        crate::perception::perception_service_client::PerceptionServiceClient::new(channel);
-    let proto = ProtoPerceptionSession {
-        id: id.clone(),
-        ..Default::default()
-    };
-
-    let session =
-        PerceptionSession::from_proto(proto, client).expect("client setup should succeed");
+    let session = session_without_grpc_server(&id);
     let cloned = session.clone();
 
     assert_eq!(session.id(), id);
+    assert_eq!(service.dynamic_config().number_of_clients(), 0);
+    let timeout = std::time::Duration::from_millis(100);
+    // No server is listening, so requests time out after opening the client.
+    for (handle, include_frame) in [(&session, false), (&cloned, true)] {
+        let result = handle.get_result(include_frame, timeout).await;
+        assert!(matches!(
+            result,
+            Err(PerceptionError::Transport(message)) if message == "timed out waiting for perception result"
+        ));
+    }
     assert_eq!(service.dynamic_config().number_of_clients(), 1);
     drop(session);
     assert_eq!(cloned.id(), id);
@@ -70,7 +80,40 @@ async fn session_clones_share_the_iceoryx_client() {
 
 #[cfg(feature = "perception-results")]
 #[tokio::test]
-async fn from_proto_rejects_an_incompatible_iceoryx_service() {
+async fn connection_survives_first_request_timeout() {
+    use std::time::Duration;
+
+    let node = NodeBuilder::new()
+        .create::<ipc_threadsafe::Service>()
+        .unwrap();
+    let id = format!("timeout-iceoryx-service-{}", std::process::id());
+    let service = node
+        .service_builder(&ServiceName::new(&id).unwrap())
+        .request_response::<bool, [u8]>()
+        .create()
+        .unwrap();
+    let session = session_without_grpc_server(&id);
+
+    let result = session.get_result(false, Duration::ZERO).await;
+    assert!(matches!(
+        result,
+        Err(PerceptionError::Transport(message)) if message == "timed out waiting for perception result"
+    ));
+
+    // No second request should be needed to finish establishing the client.
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while service.dynamic_config().number_of_clients() == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .expect("connection should outlive the request");
+    assert_eq!(service.dynamic_config().number_of_clients(), 1);
+}
+
+#[cfg(feature = "perception-results")]
+#[tokio::test]
+async fn get_result_reports_an_incompatible_iceoryx_service() {
     let node = NodeBuilder::new()
         .create::<ipc_threadsafe::Service>()
         .unwrap();
@@ -80,27 +123,20 @@ async fn from_proto_rejects_an_incompatible_iceoryx_service() {
         .request_response::<bool, u64>()
         .create()
         .unwrap();
-    let channel = tonic::transport::Channel::from_static("http://127.0.0.1:1").connect_lazy();
-    let client =
-        crate::perception::perception_service_client::PerceptionServiceClient::new(channel);
-    let proto = ProtoPerceptionSession {
-        id,
-        ..Default::default()
+    let session = session_without_grpc_server(&id);
+    let Err(PerceptionError::Transport(message)) = session
+        .get_result(true, std::time::Duration::from_secs(1))
+        .await
+    else {
+        panic!("expected a transport error for the incompatible iceoryx2 service");
     };
-
-    let result = PerceptionSession::from_proto(proto, client);
-
     assert_eq!(
-        result.expect_err("incompatible iceoryx service must fail session construction"),
-        PerceptionError::Transport(
-            "RequestResponseOpenError::IncompatibleRequestOrResponseType".to_string()
-        ),
+        message,
+        "RequestResponseOpenError::IncompatibleRequestOrResponseType"
     );
 }
 
 async fn connect_test_session(server: &MockServerHandle) -> PerceptionSession {
-    #[cfg(feature = "perception-results")]
-    server.create_iceoryx_service("session-123");
     let client = crate::perception::perception_service_client::PerceptionServiceClient::connect(
         server.endpoint().to_owned(),
     )

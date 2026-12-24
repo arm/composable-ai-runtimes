@@ -16,6 +16,8 @@ use iceoryx2::port::client::Client;
 use iceoryx2::prelude::{BackpressureStrategy, NodeBuilder, ServiceName, ipc_threadsafe};
 #[cfg(feature = "perception-results")]
 use std::sync::Arc;
+#[cfg(feature = "perception-results")]
+use tokio::sync::{Mutex, watch};
 use tonic::Request;
 use tonic::transport::Channel;
 
@@ -113,6 +115,17 @@ fn connect_frame_client(id: &str) -> Result<FrameClient, PerceptionError> {
         .map_err(|error| PerceptionError::Transport(error.to_string()))
 }
 
+#[cfg(feature = "perception-results")]
+type ConnectionResult = Result<Arc<FrameClient>, PerceptionError>;
+
+#[cfg(feature = "perception-results")]
+#[derive(Debug)]
+enum FrameClientState {
+    Disconnected,
+    Connecting(watch::Receiver<Option<ConnectionResult>>),
+    Connected(Arc<FrameClient>),
+}
+
 /// A handle to a remote perception session.
 #[derive(Debug, Clone)]
 pub struct PerceptionSession {
@@ -123,20 +136,66 @@ pub struct PerceptionSession {
     topics: SessionTopics,
     client: PerceptionServiceClient<Channel>,
     #[cfg(feature = "perception-results")]
-    frame_client: Arc<FrameClient>,
+    frame_client: Arc<Mutex<FrameClientState>>,
 }
 
 impl PerceptionSession {
     #[cfg(feature = "perception-results")]
+    async fn frame_client(&self) -> ConnectionResult {
+        let mut result_receiver = {
+            let mut state = self.frame_client.lock().await;
+            match &*state {
+                FrameClientState::Connected(client) => return Ok(Arc::clone(client)),
+                // Both Ok values mean the channel is open, so we can join the current attempt.
+                FrameClientState::Connecting(result_receiver)
+                    if result_receiver.has_changed().is_ok() =>
+                {
+                    result_receiver.clone()
+                }
+                FrameClientState::Disconnected | FrameClientState::Connecting(_) => {
+                    let (result_sender, result_receiver) = watch::channel(None);
+                    *state = FrameClientState::Connecting(result_receiver.clone());
+
+                    // Setup must outlive any individual caller's timeout.
+                    let session_id = self.id.clone();
+                    let shared_state = Arc::clone(&self.frame_client);
+                    tokio::task::spawn_blocking(move || {
+                        let result = connect_frame_client(&session_id).map(Arc::new);
+                        let mut state = shared_state.blocking_lock();
+                        *state = match &result {
+                            Ok(client) => FrameClientState::Connected(Arc::clone(client)),
+                            Err(_) => FrameClientState::Disconnected,
+                        };
+                        let _ = result_sender.send(Some(result));
+                    });
+                    result_receiver
+                }
+            }
+        };
+
+        let result = result_receiver
+            .wait_for(Option::is_some)
+            .await
+            .map_err(|_| {
+                PerceptionError::Transport("iceoryx2 connection task ended unexpectedly".into())
+            })?;
+        result.as_ref().expect("wait_for observed a result").clone()
+    }
+
+    #[cfg(feature = "perception-results")]
+    /// Connects to shared memory on first use. Clones share the client and
+    /// callers waiting on the same connection attempt share its outcome.
+    /// The timeout limits the wait, not the connection attempt. A later
+    /// request can retry if the connection fails.
     pub async fn get_result(
         &self,
         include_frame: bool,
         timeout: std::time::Duration,
     ) -> Result<crate::PerceptionResponse, PerceptionError> {
         let response = tokio::time::timeout(timeout, async {
+            let client = self.frame_client().await?;
             let pending_response = loop {
-                let pending_response = self
-                    .frame_client
+                let pending_response = client
                     .send_copy(include_frame)
                     .map_err(|error| PerceptionError::Transport(error.to_string()))?;
                 if pending_response.number_of_server_connections() > 0 {
@@ -302,7 +361,7 @@ impl PerceptionSession {
 
         let topics = session.topics.map(SessionTopics::from).unwrap_or_default();
         #[cfg(feature = "perception-results")]
-        let frame_client = Arc::new(connect_frame_client(&session.id)?);
+        let frame_client = Arc::new(Mutex::new(FrameClientState::Disconnected));
 
         Ok(Self {
             id: session.id,
@@ -363,4 +422,36 @@ impl From<ProtoStatusInfo> for StatusInfo {
             message: info.message,
         }
     }
+}
+
+#[cfg(all(test, feature = "perception-results"))]
+#[tokio::test]
+async fn get_result_retries_after_connection_worker_exits_without_publishing() {
+    use crate::session_tests::session_without_grpc_server;
+    use std::time::Duration;
+
+    let session_id = format!("missing-worker-service-{}", std::process::id());
+    let session = session_without_grpc_server(&session_id);
+    let (result_sender, result_receiver) = watch::channel(None);
+    *session.frame_client.lock().await = FrameClientState::Connecting(result_receiver);
+
+    // Poll the caller first so it joins the attempt before the worker exits.
+    let timeout = Duration::from_secs(1);
+    let (first, ()) = tokio::join!(
+        biased;
+        session.get_result(false, timeout),
+        async { drop(result_sender) },
+    );
+    assert!(matches!(
+        first,
+        Err(PerceptionError::Transport(message))
+            if message == "iceoryx2 connection task ended unexpectedly"
+    ));
+
+    // A fresh attempt reaches iceoryx2 instead of reusing the closed channel.
+    assert!(matches!(
+        session.get_result(false, timeout).await,
+        Err(PerceptionError::Transport(message))
+            if message.contains("RequestResponseOpenError::DoesNotExist")
+    ));
 }

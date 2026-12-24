@@ -500,8 +500,6 @@ async fn stop_sends_session_id() {
     let client = PerceptionServiceClient::connect(server.endpoint().to_owned())
         .await
         .expect("failed to connect client");
-    #[cfg(feature = "perception-results")]
-    server.create_iceoryx_service("session-123");
     let session = PerceptionSession::from_proto(
         ProtoPerceptionSession {
             id: "session-123".to_string(),
@@ -540,8 +538,6 @@ async fn stop_maps_grpc_status_to_service_error() {
     let client = PerceptionServiceClient::connect(server.endpoint().to_owned())
         .await
         .expect("failed to connect client");
-    #[cfg(feature = "perception-results")]
-    server.create_iceoryx_service("session-123");
     let session = PerceptionSession::from_proto(
         ProtoPerceptionSession {
             id: "session-123".to_string(),

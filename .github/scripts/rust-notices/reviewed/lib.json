@@ -8,7 +8,7 @@
     "lib/Cargo.toml": "6bfe51fb74fecbfbbdbc9961612c85fb08b1a9fa13e89429b5b1fd5566940f49",
     "lib/crates/cairn-media/Cargo.toml": "7f408bf0937eb6c8a896209085e0b9b3d9a7bf3ae3e1a2c8f2daad9af7f5784c",
     "lib/crates/cairn-notification/Cargo.toml": "cac7f548a993a70399b699b0aeeb7bba0a4033361f6a5a681626f75311156450",
-    "lib/crates/cairn-perception/Cargo.toml": "72420e7608a0c7ff237fcfce2741ed67156ae9ff41a10558c33498d9b365b693",
+    "lib/crates/cairn-perception/Cargo.toml": "63728e8a9a1f8550342c5d29fffa72029725824843a0bd05fc112ad17b3111fe",
     "lib/crates/cairn-py/Cargo.toml": "83aad4d229ab7108053161555fd9615214824b7a08beeea8df4b263803574011",
     "lib/crates/cairn/Cargo.toml": "4b17ca553f8900df1f796a572bf08944ee4055cc01d77c53543fae681825856d",
     "lib/pyproject.toml:build-selection": "ef94fb926819783f3d06b5a5207f49a8f40e5cd13004f35d828b435864dc3aae",

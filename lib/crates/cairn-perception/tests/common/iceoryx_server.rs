@@ -39,6 +39,7 @@ impl MockIceoryxServer {
         let service = node
             .service_builder(&name)
             .request_response::<bool, [u8]>()
+            .max_clients(1)
             .create()
             .expect("failed to create test Iceoryx service");
         let server = service

@@ -10,12 +10,12 @@ pub async fn connect_test_session(
     mock_perception_service::MockServerHandle,
 ) {
     let server = mock_perception_service::start_mock_server().await;
-    server.set_get_response_for_existing_session(
-        mock_perception_service::MockGetResponse::Success(crate::perception::PerceptionSession {
+    server.set_get_response(mock_perception_service::MockGetResponse::Success(
+        crate::perception::PerceptionSession {
             id: id.to_owned(),
             ..Default::default()
-        }),
-    );
+        },
+    ));
     let mut client = cairn_perception::Perception::connect(Some(server.endpoint().to_owned()))
         .await
         .expect("failed to connect to mock perception service");
