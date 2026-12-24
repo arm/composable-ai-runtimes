@@ -1,0 +1,25 @@
+<!---
+SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+SPDX-License-Identifier: Apache-2.0
+--->
+
+# Perception Service
+
+The Perception Service uses
+[Open Perception Kit (OPK)](https://github.com/arm/open-perception-kit) to run
+computer vision models on live camera streams. You get inference results
+without having to build or maintain a video processing pipeline.
+
+## Capabilities
+
+- **Workflow execution:** validate and deploy workflows using camera
+  configurations from [Media](media.md) and models installed in the service.
+- **Session control:** inspect and stop sessions, and enable or disable
+  inference stages.
+- **Results and events:** receive inference results and session lifecycle events
+  through [Messaging](messaging.md).
+
+## Get started
+
+See the [Perception Service README](../../services/perception/README.md)
+for more information.
