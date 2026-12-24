@@ -62,6 +62,26 @@ pub fn stub_info() -> StubResult<StubInfo> {
         Default::default(),
     )?;
 
+    // Carry the frame and format types from the request through context entry.
+    let module = info
+        .modules
+        .get_mut("cairn.perception")
+        .expect("perception module");
+    for id in [
+        TypeId::of::<perception_sample::PyPerceptionSample>(),
+        TypeId::of::<perception_sample::PyResultRequest>(),
+    ] {
+        module
+            .class
+            .get_mut(&id)
+            .expect("result class")
+            .bases
+            .push(TypeInfo::with_module(
+                "typing.Generic[_frame._Frame_co, _frame._Format_co]",
+                "typing".into(),
+            ));
+    }
+
     // PyO3's simple enums are classes with variant attributes, not enum.Enum subclasses.
     let module = info.modules.get_mut("cairn.media").expect("media module");
     let type_id = TypeId::of::<device::PyDeviceType>();

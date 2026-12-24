@@ -8,7 +8,7 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 use crate::perception_result::PyPerceptionResult;
 
 use {
-    crate::perception::perception_error,
+    crate::perception::{PerceptionError, perception_error},
     bytes::Bytes,
     cairn::perception::{PerceptionFrame, PerceptionSession, result::PerceptionResult},
     numpy::{PyArrayMethods, get_array_module, ndarray::ArrayView3},
@@ -55,7 +55,17 @@ impl PyPerceptionSample {
         py: Python<'_>,
         result: Option<PerceptionResult>,
         frame: Option<PerceptionFrame>,
+        include_frame: bool,
     ) -> PyResult<Self> {
+        let frame = match (include_frame, frame) {
+            (true, None) => {
+                return Err(PerceptionError::new_err(
+                    "invalid perception response: requested frame is missing",
+                ));
+            }
+            (true, frame) => frame,
+            (false, _) => None,
+        };
         let (frame, pixel_format) = frame
             .map(|frame| frame_to_numpy(py, frame))
             .transpose()?
@@ -85,18 +95,20 @@ impl PyPerceptionSample {
     }
 
     /// Read-only NumPy ``uint8`` array with shape ``(height, width, channels)``,
-    /// or ``None`` if the service omitted the frame.
+    /// or ``None`` if no frame was requested.
     /// Exiting the ``async with`` block sets ``sample.frame`` to ``None``, even on error.
     /// A retained array or slice stays valid and holds the transport buffer,
     /// which can prevent delivery of new frames. To release the buffer and keep
     /// a writable image, save only ``sample.frame.copy()`` inside the block.
+    #[gen_stub(override_return_type(type_repr = "_frame._Frame_co", imports = ("cairn.perception._frame",)))]
     #[getter]
     fn frame(&self, py: Python<'_>) -> Option<Py<PyArray3<u8>>> {
         self.frame.as_ref().map(|frame| frame.clone_ref(py))
     }
 
     /// Pixel format of the original frame (BGRA, RGBA, RGB, BGR, or GRAY),
-    /// or ``None`` if the service omitted the frame.
+    /// or ``None`` if no frame was requested. Remains available after exit.
+    #[gen_stub(override_return_type(type_repr = "_frame._Format_co", imports = ("cairn.perception._frame",)))]
     #[getter]
     fn pixel_format(&self) -> Option<&str> {
         self.pixel_format.as_deref()
@@ -138,7 +150,7 @@ impl PyResultRequest {
 #[pymethods]
 impl PyResultRequest {
     /// Acquire one sample. Reusing this request raises ``RuntimeError``.
-    #[gen_stub(override_return_type(type_repr = "collections.abc.Awaitable[PerceptionSample]", imports = ("collections.abc",)))]
+    #[gen_stub(override_return_type(type_repr = "collections.abc.Awaitable[PerceptionSample[_frame._Frame_co, _frame._Format_co]]", imports = ("collections.abc", "cairn.perception._frame")))]
     fn __aenter__<'py>(
         mut slf: PyRefMut<'_, Self>,
         py: Python<'py>,
@@ -157,7 +169,12 @@ impl PyResultRequest {
             Python::attach(|py| {
                 let sample = Py::new(
                     py,
-                    PyPerceptionSample::new(py, response.results, response.frame)?,
+                    PyPerceptionSample::new(
+                        py,
+                        response.results,
+                        response.frame,
+                        pending.include_frame,
+                    )?,
                 )?;
                 let weak = PyWeakrefReference::new(sample.bind(py).as_any())?.unbind();
                 request.try_borrow_mut(py)?.sample = Some(weak);

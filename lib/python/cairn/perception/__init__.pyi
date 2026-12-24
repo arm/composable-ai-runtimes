@@ -9,6 +9,7 @@ Python interface for constructing, validating, and deploying Perception workflow
 
 import builtins
 from cairn import media
+from cairn.perception import _frame
 import collections.abc
 import enum
 import numpy
@@ -1029,7 +1030,7 @@ class PerceptionResultError(builtins.ValueError):
         """
 
 @typing.final
-class PerceptionSample:
+class PerceptionSample(typing.Generic[_frame._Frame_co, _frame._Format_co]):
     r"""
     One sample acquired on entry to a ``ResultRequest`` context.
     """
@@ -1040,20 +1041,20 @@ class PerceptionSample:
         Returns ``None`` if the service omitted the result packet.
         """
     @property
-    def frame(self) -> typing.Optional[numpy.typing.NDArray[numpy.uint8]]:
+    def frame(self) -> _frame._Frame_co:
         r"""
         Read-only NumPy ``uint8`` array with shape ``(height, width, channels)``,
-        or ``None`` if the service omitted the frame.
+        or ``None`` if no frame was requested.
         Exiting the ``async with`` block sets ``sample.frame`` to ``None``, even on error.
         A retained array or slice stays valid and holds the transport buffer,
         which can prevent delivery of new frames. To release the buffer and keep
         a writable image, save only ``sample.frame.copy()`` inside the block.
         """
     @property
-    def pixel_format(self) -> typing.Optional[builtins.str]:
+    def pixel_format(self) -> _frame._Format_co:
         r"""
         Pixel format of the original frame (BGRA, RGBA, RGB, BGR, or GRAY),
-        or ``None`` if the service omitted the frame.
+        or ``None`` if no frame was requested. Remains available after exit.
         """
 
 @typing.final
@@ -1088,20 +1089,20 @@ class PerceptionSession:
         Check that an optional topic is not `None` before passing it to
         `Notifications.subscribe()`.
         """
-    def get_result(self, *, include_frame: builtins.bool = True, timeout: builtins.float = 2.0) -> ResultRequest:
+    @typing.overload
+    def get_result(self, *, include_frame: typing.Literal[True] = True, timeout: float = 2) -> ResultRequest[numpy.typing.NDArray[numpy.uint8], str]:
         r"""
-        Request one perception sample through an async context manager.
-        
-        A frame is requested by default. Pass ``include_frame=False`` to
-        request inference results without frame pixels.
-        
-        Both modes require sharing the Perception service's IPC namespace
-        and iceoryx2 directory. Session management only requires a gRPC
-        connection.
-        
-        The first request establishes a shared-memory connection that subsequent
-        requests reuse. A request timeout does not cancel connection initialization.
-        If setup fails, the next request retries.
+        Request a frame. Entry raises PerceptionError if the frame is missing.
+        """
+    @typing.overload
+    def get_result(self, *, include_frame: typing.Literal[False], timeout: float = 2) -> ResultRequest[None, None]:
+        r"""
+        Request results without frame pixels. Shared memory is still required.
+        """
+    @typing.overload
+    def get_result(self, *, include_frame: bool, timeout: float = 2) -> ResultRequest:
+        r"""
+        Frame availability depends on include_frame.
         """
     def disable_stage(self, stage_id: builtins.str) -> collections.abc.Awaitable[None]:
         r"""
@@ -1335,14 +1336,14 @@ class ResolvedStage:
         """
 
 @typing.final
-class ResultRequest:
+class ResultRequest(typing.Generic[_frame._Frame_co, _frame._Format_co]):
     r"""
     Single-use async context manager that yields one ``PerceptionSample``.
     Use ``async with session.get_result() as sample:`` to request a frame
     alongside the results, or pass ``include_frame=False`` for results alone.
     Acquisition and the timeout (2.0 seconds by default) start on context entry.
     """
-    def __aenter__(self) -> collections.abc.Awaitable[PerceptionSample]:
+    def __aenter__(self) -> collections.abc.Awaitable[PerceptionSample[_frame._Frame_co, _frame._Format_co]]:
         r"""
         Acquire one sample. Reusing this request raises ``RuntimeError``.
         """

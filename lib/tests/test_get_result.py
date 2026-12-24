@@ -91,14 +91,16 @@ def test_get_result_frame_slice_survives_session_stop(
 
     async def run() -> None:
         async with deployed_session(endpoint) as session:
-            async with session.get_result(include_frame=True, timeout=30) as sample:
+            async with session.get_result(timeout=30) as sample:
                 frame = sample.frame
-                assert frame is not None
+                pixel_format = sample.pixel_format
+                assert pixel_format in CHANNELS
                 view = frame[:, :1, :]
                 copied = frame.copy()
                 del frame
 
             assert sample.frame is None
+            assert sample.pixel_format == pixel_format
 
         np.testing.assert_array_equal(view, copied[:, :1, :])
         copied[0, 0, 0] ^= 1

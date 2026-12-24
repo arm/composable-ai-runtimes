@@ -18,7 +18,10 @@ use pyo3::exceptions::{PyException, PyTypeError};
 use pyo3::types::{PyAnyMethods, PyDict, PyList, PyModule, PyModuleMethods, PyTuple};
 use pyo3::{Bound, Py, PyAny, PyErr, PyResult, Python, pyclass, pymethods};
 use pyo3_async_runtimes::tokio as tokio_runtime;
-use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pyclass_enum, gen_stub_pymethods};
+use pyo3_stub_gen::derive::{
+    gen_methods_from_python, gen_stub_pyclass, gen_stub_pyclass_enum, gen_stub_pymethods,
+};
+use pyo3_stub_gen::inventory::submit;
 use tokio::sync::Mutex;
 
 use crate::camera_types::PyStreamConfiguration;
@@ -441,6 +444,30 @@ impl From<RustSessionSnapshot> for PySessionSnapshot {
 #[pyclass(frozen, module = "cairn.perception", name = "PerceptionSession")]
 pub struct PyPerceptionSession(RustPerceptionSession);
 
+submit! {
+    gen_methods_from_python! {
+        r#"
+        import numpy
+        import numpy.typing
+        import typing
+        from typing import overload
+
+        class PyPerceptionSession:
+            @overload
+            def get_result(self, *, include_frame: typing.Literal[True] = True, timeout: float = 2.0) -> ResultRequest[numpy.typing.NDArray[numpy.uint8], str]:
+                """Request a frame. Entry raises PerceptionError if the frame is missing."""
+
+            @overload
+            def get_result(self, *, include_frame: typing.Literal[False], timeout: float = 2.0) -> ResultRequest[None, None]:
+                """Request results without frame pixels. Shared memory is still required."""
+
+            @overload
+            def get_result(self, *, include_frame: bool, timeout: float = 2.0) -> ResultRequest:
+                """Frame availability depends on include_frame."""
+        "#
+    }
+}
+
 #[gen_stub_pymethods]
 #[pymethods]
 impl PyPerceptionSession {
@@ -448,6 +475,7 @@ impl PyPerceptionSession {
     ///
     /// A frame is requested by default. Pass ``include_frame=False`` to
     /// request inference results without frame pixels.
+    /// If a requested frame is missing, context entry raises ``PerceptionError``.
     ///
     /// Both modes require sharing the Perception service's IPC namespace
     /// and iceoryx2 directory. Session management only requires a gRPC
@@ -456,7 +484,7 @@ impl PyPerceptionSession {
     /// The first request establishes a shared-memory connection that subsequent
     /// requests reuse. A request timeout does not cancel connection initialization.
     /// If setup fails, the next request retries.
-    #[gen_stub(override_return_type(type_repr = "ResultRequest"))]
+    #[gen_stub(skip)]
     #[pyo3(signature = (*, include_frame=true, timeout=2.0))]
     fn get_result(&self, include_frame: bool, timeout: f64) -> PyResult<PyResultRequest> {
         let timeout = timeout_duration(timeout)?;
