@@ -5,7 +5,7 @@ namespace perception_service.generated.inference_result.v1;
 
 // Keep field IDs, enum values, types and defaults stable; add optional fields
 // with new IDs and deprecate rather than reuse fields. Breaking changes require
-// a new major contract. iceoryx2 0.10 also requires identical BFBS on both sides.
+// a new major contract.
 
 // Unknown/unspecified statuses are not success. Missing metadata is
 // ResultsUnavailable; failure to serialize results is InternalError.
@@ -62,5 +62,5 @@ table PerceptionInferenceResult {
   opk_result_packet:[ubyte] (id: 4);
 }
 
-// Native iceoryx2 finalization does not write a file identifier.
+// Replies are FlatBuffers without a file identifier.
 root_type PerceptionInferenceResult;

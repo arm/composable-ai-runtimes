@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   check:
-    name: Check generated bindings and BFBS
+    name: Check generated bindings
     if: vars.INTERNAL_REPO == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10

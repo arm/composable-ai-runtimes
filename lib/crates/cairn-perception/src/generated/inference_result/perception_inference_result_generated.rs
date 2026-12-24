@@ -727,8 +727,6 @@ pub unsafe fn root_as_perception_inference_result_unchecked(buf: &[u8]) -> Perce
 pub unsafe fn size_prefixed_root_as_perception_inference_result_unchecked(buf: &[u8]) -> PerceptionInferenceResult {
   unsafe { flatbuffers::size_prefixed_root_unchecked::<PerceptionInferenceResult>(buf) }
 }
-pub const PERCEPTION_INFERENCE_RESULT_EXTENSION: &str = "bfbs";
-
 #[inline]
 pub fn finish_perception_inference_result_buffer<'a, 'b, A: flatbuffers::Allocator + 'a>(
     fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,

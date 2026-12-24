@@ -7,8 +7,5 @@
 mod generated;
 
 pub(crate) use generated::perception_service::generated::inference_result::v_1::{
-    Frame, PerceptionInferenceResult, PixelFormat, ReplyStatus, SampleInfo,
+    Frame, PerceptionInferenceResult, PixelFormat, ReplyStatus,
 };
-
-pub(crate) const SCHEMA: &[u8] =
-    include_bytes!("generated/inference_result/perception_inference_result.bfbs");

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 # SPDX-License-Identifier: Apache-2.0
 
-"""Generate PerceptionInferenceResult bindings and binary schemas with pinned flatc."""
+"""Generate PerceptionInferenceResult bindings with pinned flatc."""
 
 import argparse
 import os
@@ -42,26 +42,18 @@ def generate_artifacts(flatc: str, temporary: Path) -> tuple[Path, Path]:
     if version != f"flatc version {FLATC_VERSION}":
         raise ValueError(f"Expected flatc version {FLATC_VERSION}, got {version}.")
 
-    schema = SCHEMA_FILE.stem
-    command = [flatc, "--rust", "--python", "--binary", "--schema", "-o"]
     subprocess.run(
-        [*command, str(temporary), SCHEMA_FILE.name],
+        [flatc, "--rust", "--python", "-o", str(temporary), SCHEMA_FILE.name],
         cwd=SCHEMA_FILE.parent,
         check=True,
     )
 
-    python_artifacts_dir = temporary / PYTHON_PACKAGE
-    shutil.copyfile(
-        temporary / f"{schema}.bfbs",
-        python_artifacts_dir / "inference_result" / f"{schema}.bfbs",
-    )
-
     rust_artifacts_dir = temporary / "rust"
     rust_artifacts_dir.mkdir()
-    for name in (f"{schema}_generated.rs", f"{schema}.bfbs"):
-        shutil.copyfile(temporary / name, rust_artifacts_dir / name)
+    rust_binding = temporary / f"{SCHEMA_FILE.stem}_generated.rs"
+    rust_binding.rename(rust_artifacts_dir / rust_binding.name)
 
-    return python_artifacts_dir, rust_artifacts_dir
+    return temporary / PYTHON_PACKAGE, rust_artifacts_dir
 
 
 def main() -> int:
