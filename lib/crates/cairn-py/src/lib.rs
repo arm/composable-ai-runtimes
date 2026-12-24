@@ -10,7 +10,6 @@ mod perception;
 mod perception_result;
 mod perception_result_model_types;
 mod perception_result_models;
-#[cfg(feature = "perception-results")]
 mod perception_sample;
 
 use pyo3::prelude::{Bound, PyResult};
@@ -62,17 +61,6 @@ pub fn stub_info() -> StubResult<StubInfo> {
         true,
         Default::default(),
     )?;
-
-    // gen_stub_pymethods collects methods even when their cfg disables them.
-    #[cfg(not(feature = "perception-results"))]
-    info.modules
-        .get_mut("cairn.perception")
-        .expect("perception module")
-        .class
-        .get_mut(&TypeId::of::<perception::PyPerceptionSession>())
-        .expect("PerceptionSession metadata")
-        .methods
-        .shift_remove("get_result");
 
     // PyO3's simple enums are classes with variant attributes, not enum.Enum subclasses.
     let module = info.modules.get_mut("cairn.media").expect("media module");

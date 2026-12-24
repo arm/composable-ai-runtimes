@@ -11,20 +11,18 @@ import numpy as np
 import pytest
 import test_e2e_perception_workflow
 from cairn import FrameRate, Resolution, StreamConfiguration, StreamFormat
-from cairn.perception import Perception, PerceptionSession, PerceptionWorkflow
+from cairn.perception import (
+    BoxDetections,
+    Perception,
+    PerceptionSession,
+    PerceptionWorkflow,
+)
 
-# The shared fixture starts the services but does not configure the iceoryx2 frame producer.
 perception_stack = test_e2e_perception_workflow.perception_stack
 CHANNELS = {"RGB": 3, "BGR": 3, "RGBA": 4, "BGRA": 4, "GRAY": 1}
 
 
-pytestmark = [
-    pytest.mark.e2e,
-    pytest.mark.skipif(
-        not hasattr(PerceptionSession, "get_result"),
-        reason="The installed PerceptionSession does not expose get_result yet",
-    ),
-]
+pytestmark = pytest.mark.e2e
 
 
 @asynccontextmanager
@@ -55,6 +53,8 @@ def test_get_result_without_frame(perception_stack: tuple[str, str]) -> None:
             deployed_session(endpoint) as session,
             session.get_result(include_frame=False, timeout=30) as sample,
         ):
+            assert sample.result is not None
+            assert any(isinstance(entry, BoxDetections) for entry in sample.result.entries)
             assert sample.frame is None
             assert sample.pixel_format is None
 
@@ -69,6 +69,8 @@ def test_get_result_with_frame(perception_stack: tuple[str, str]) -> None:
             deployed_session(endpoint) as session,
             session.get_result(include_frame=True, timeout=30) as sample,
         ):
+            assert sample.result is not None
+            assert any(isinstance(entry, BoxDetections) for entry in sample.result.entries)
             frame = sample.frame
             assert isinstance(frame, np.ndarray)
             assert frame.dtype == np.uint8

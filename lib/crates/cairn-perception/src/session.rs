@@ -10,13 +10,10 @@ use crate::perception::{
     perception_service_client::PerceptionServiceClient,
 };
 use crate::validation_result::ResolvedStage;
-#[cfg(feature = "perception-results")]
 use iceoryx2::port::client::Client;
-#[cfg(feature = "perception-results")]
 use iceoryx2::prelude::{BackpressureStrategy, NodeBuilder, ServiceName, ipc_threadsafe};
-#[cfg(feature = "perception-results")]
+use iceoryx2::service::builder::request_response::RequestResponseOpenError;
 use std::sync::Arc;
-#[cfg(feature = "perception-results")]
 use tokio::sync::{Mutex, watch};
 use tonic::Request;
 use tonic::transport::Channel;
@@ -93,32 +90,40 @@ pub struct SessionSnapshot {
     pub disabled_stage_ids: Vec<String>,
 }
 
-#[cfg(feature = "perception-results")]
 type FrameClient = Client<ipc_threadsafe::Service, bool, (), [u8], ()>;
 
-#[cfg(feature = "perception-results")]
 fn connect_frame_client(id: &str) -> Result<FrameClient, PerceptionError> {
-    let name =
-        ServiceName::new(id).map_err(|error| PerceptionError::Transport(error.to_string()))?;
+    let connection_error = |error: &dyn std::fmt::Display| {
+        PerceptionError::Transport(format!(
+            "Failed to connect to iceoryx2 shared memory for perception session '{id}': {error}"
+        ))
+    };
+    let name = ServiceName::new(id).map_err(|error| connection_error(&error))?;
     let node = NodeBuilder::new()
         .create::<ipc_threadsafe::Service>()
-        .map_err(|error| PerceptionError::Transport(error.to_string()))?;
+        .map_err(|error| connection_error(&error))?;
     let service = node
         .service_builder(&name)
         .request_response::<bool, [u8]>()
         .open()
-        .map_err(|error| PerceptionError::Transport(error.to_string()))?;
+        .map_err(|error| match error {
+            RequestResponseOpenError::DoesNotExist => connection_error(&format_args!(
+                "{error}. Check that the session is running and the client shares the service's IPC namespace and iceoryx2 directory."
+            )),
+            RequestResponseOpenError::ExceedsMaxNumberOfNodes => connection_error(&format_args!(
+                "{error}. The session's node limit was reached. Reuse an existing session handle or release an unused one."
+            )),
+            _ => connection_error(&error),
+        })?;
     service
         .client_builder()
         .backpressure_strategy(BackpressureStrategy::DiscardData)
         .create()
-        .map_err(|error| PerceptionError::Transport(error.to_string()))
+        .map_err(|error| connection_error(&error))
 }
 
-#[cfg(feature = "perception-results")]
 type ConnectionResult = Result<Arc<FrameClient>, PerceptionError>;
 
-#[cfg(feature = "perception-results")]
 #[derive(Debug)]
 enum FrameClientState {
     Disconnected,
@@ -135,12 +140,10 @@ pub struct PerceptionSession {
     debug_endpoint: Option<DebugPorts>,
     topics: SessionTopics,
     client: PerceptionServiceClient<Channel>,
-    #[cfg(feature = "perception-results")]
     frame_client: Arc<Mutex<FrameClientState>>,
 }
 
 impl PerceptionSession {
-    #[cfg(feature = "perception-results")]
     async fn frame_client(&self) -> ConnectionResult {
         let mut result_receiver = {
             let mut state = self.frame_client.lock().await;
@@ -182,11 +185,16 @@ impl PerceptionSession {
         result.as_ref().expect("wait_for observed a result").clone()
     }
 
-    #[cfg(feature = "perception-results")]
-    /// Connects to shared memory on first use. Clones share the client and
-    /// callers waiting on the same connection attempt share its outcome.
-    /// The timeout limits the wait, not the connection attempt. A later
-    /// request can retry if the connection fails.
+    /// Request inference results and optionally a frame within the given timeout.
+    ///
+    /// Result access requires sharing the Perception service's IPC namespace
+    /// and iceoryx2 directory, even when `include_frame` is false.
+    /// Session management only requires a gRPC connection.
+    ///
+    /// The first request establishes a shared-memory connection that subsequent
+    /// requests and cloned session handles reuse. Callers waiting on the same
+    /// connection attempt share its outcome. A timeout does not cancel setup.
+    /// If setup fails, the next request retries.
     pub async fn get_result(
         &self,
         include_frame: bool,
@@ -360,7 +368,6 @@ impl PerceptionSession {
         }
 
         let topics = session.topics.map(SessionTopics::from).unwrap_or_default();
-        #[cfg(feature = "perception-results")]
         let frame_client = Arc::new(Mutex::new(FrameClientState::Disconnected));
 
         Ok(Self {
@@ -374,7 +381,6 @@ impl PerceptionSession {
             }),
             topics,
             client,
-            #[cfg(feature = "perception-results")]
             frame_client,
         })
     }
@@ -424,7 +430,7 @@ impl From<ProtoStatusInfo> for StatusInfo {
     }
 }
 
-#[cfg(all(test, feature = "perception-results"))]
+#[cfg(test)]
 #[tokio::test]
 async fn get_result_retries_after_connection_worker_exits_without_publishing() {
     use crate::session_tests::session_without_grpc_server;

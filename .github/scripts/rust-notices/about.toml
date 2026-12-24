@@ -17,6 +17,12 @@ accepted = [
 ]
 ignore-dev-dependencies = true
 
+[enum-iterator]
+accepted = ["0BSD"]
+
+[enum-iterator-derive]
+accepted = ["0BSD"]
+
 # Include attribution and notices cargo-about misses. Recheck files and checksums
 # when updating dependencies; remove entries when cargo-about includes them itself.
 # Compare output with upstream: a successful run can still produce incomplete notices.

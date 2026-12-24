@@ -64,17 +64,11 @@ def collect(workspace: Path, work: Path) -> None:
     notices = workspace / "services/perception/notices/iceoryx2-rust"
     notices.mkdir(parents=True, exist_ok=True)
 
-    config = work / "about.toml"
-    config.write_text(
-        (notice_config / "about.toml").read_text()
-        + '\n[enum-iterator]\naccepted = ["0BSD"]\n'
-        + '[enum-iterator-derive]\naccepted = ["0BSD"]\n'
-    )
     subprocess.run(
         [
             "cargo", "about", "generate", "--locked", "--fail",
             *selection, "--target", review["target"],
-            "--config", str(config), str(notice_config / "about.hbs"),
+            "--config", str(notice_config / "about.toml"), str(notice_config / "about.hbs"),
             "-o", str(notices / "THIRD_PARTY_NOTICES.txt"),
         ],
         check=True,

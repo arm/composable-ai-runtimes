@@ -11,6 +11,8 @@ import builtins
 from cairn import media
 import collections.abc
 import enum
+import numpy
+import numpy.typing
 import typing
 from typing import TypeAlias
 __all__ = [
@@ -59,6 +61,7 @@ __all__ = [
     "PerceptionPayload",
     "PerceptionResult",
     "PerceptionResultError",
+    "PerceptionSample",
     "PerceptionSession",
     "PerceptionWorkflow",
     "PerformanceMeasurements",
@@ -71,6 +74,7 @@ __all__ = [
     "ProducerIdentityError",
     "ProducerInfo",
     "ResolvedStage",
+    "ResultRequest",
     "ScopeTiming",
     "SegmentationMask",
     "SegmentationMasks",
@@ -1025,6 +1029,34 @@ class PerceptionResultError(builtins.ValueError):
         """
 
 @typing.final
+class PerceptionSample:
+    r"""
+    One sample acquired on entry to a ``ResultRequest`` context.
+    """
+    @property
+    def result(self) -> typing.Optional[PerceptionResult]:
+        r"""
+        One decoded ``PerceptionResult``, which can contain multiple entries.
+        Returns ``None`` if the service omitted the result packet.
+        """
+    @property
+    def frame(self) -> typing.Optional[numpy.typing.NDArray[numpy.uint8]]:
+        r"""
+        Read-only NumPy ``uint8`` array with shape ``(height, width, channels)``,
+        or ``None`` if the service omitted the frame.
+        Exiting the ``async with`` block sets ``sample.frame`` to ``None``, even on error.
+        A retained array or slice stays valid and holds the transport buffer,
+        which can prevent delivery of new frames. To release the buffer and keep
+        a writable image, save only ``sample.frame.copy()`` inside the block.
+        """
+    @property
+    def pixel_format(self) -> typing.Optional[builtins.str]:
+        r"""
+        Pixel format of the original frame (BGRA, RGBA, RGB, BGR, or GRAY),
+        or ``None`` if the service omitted the frame.
+        """
+
+@typing.final
 class PerceptionSession:
     r"""
     Handle to a deployed Perception session.
@@ -1055,6 +1087,21 @@ class PerceptionSession:
         Opaque notification topics allocated to this session.
         Check that an optional topic is not `None` before passing it to
         `Notifications.subscribe()`.
+        """
+    def get_result(self, *, include_frame: builtins.bool = True, timeout: builtins.float = 2.0) -> ResultRequest:
+        r"""
+        Request one perception sample through an async context manager.
+        
+        A frame is requested by default. Pass ``include_frame=False`` to
+        request inference results without frame pixels.
+        
+        Both modes require sharing the Perception service's IPC namespace
+        and iceoryx2 directory. Session management only requires a gRPC
+        connection.
+        
+        The first request establishes a shared-memory connection that subsequent
+        requests reuse. A request timeout does not cancel connection initialization.
+        If setup fails, the next request retries.
         """
     def disable_stage(self, stage_id: builtins.str) -> collections.abc.Awaitable[None]:
         r"""
@@ -1285,6 +1332,23 @@ class ResolvedStage:
     def model_id(self) -> typing.Optional[builtins.str]:
         r"""
         Model used by the stage, when applicable.
+        """
+
+@typing.final
+class ResultRequest:
+    r"""
+    Single-use async context manager that yields one ``PerceptionSample``.
+    Use ``async with session.get_result() as sample:`` to request a frame
+    alongside the results, or pass ``include_frame=False`` for results alone.
+    Acquisition and the timeout (2.0 seconds by default) start on context entry.
+    """
+    def __aenter__(self) -> collections.abc.Awaitable[PerceptionSample]:
+        r"""
+        Acquire one sample. Reusing this request raises ``RuntimeError``.
+        """
+    def __aexit__(self, _exception_type: typing.Any, _exception: typing.Any, _traceback: typing.Any) -> collections.abc.Awaitable[bool]:
+        r"""
+        Clear ``sample.frame`` and propagate any exception from the ``async with`` block.
         """
 
 @typing.final

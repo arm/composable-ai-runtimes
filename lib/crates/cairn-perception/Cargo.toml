@@ -17,15 +17,12 @@ path = "src/lib.rs"
 name = "generate_perception_proto"
 path = "bin/generate_perception_proto.rs"
 
-[features]
-perception-results = ["dep:iceoryx2"]
-
 [dependencies]
 tonic-health = { workspace = true }
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 cairn-media = { workspace = true }
 open_perception_kit = { workspace = true }
-iceoryx2 = { workspace = true, optional = true }
+iceoryx2 = { workspace = true }
 flatbuffers = { workspace = true }
 prost = { workspace = true }
 tonic = { workspace = true }

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-License-Identifier: Apache-2.0
 
-#[cfg(feature = "perception-results")]
 use iceoryx2::prelude::{NodeBuilder, PortFactory, ServiceName, ipc_threadsafe};
 use tonic::{Code, Status};
 
@@ -13,7 +12,6 @@ use crate::perception::{
 };
 use crate::{PerceptionError, PerceptionSession, SessionSnapshot, SessionState, SessionStatus};
 
-#[cfg(feature = "perception-results")]
 pub(crate) fn session_without_grpc_server(id: &str) -> PerceptionSession {
     let channel = tonic::transport::Channel::from_static("http://127.0.0.1:1").connect_lazy();
     let client =
@@ -28,7 +26,6 @@ pub(crate) fn session_without_grpc_server(id: &str) -> PerceptionSession {
     .expect("session construction should not require a running service")
 }
 
-#[cfg(feature = "perception-results")]
 #[tokio::test]
 async fn get_result_reports_a_missing_iceoryx_service() {
     let id = format!("missing-iceoryx-service-{}", std::process::id());
@@ -40,10 +37,12 @@ async fn get_result_reports_a_missing_iceoryx_service() {
     else {
         panic!("expected a transport error for the missing iceoryx2 service");
     };
-    assert_eq!(message, "RequestResponseOpenError::DoesNotExist");
+    assert!(message.contains(&id));
+    assert!(message.contains("iceoryx2 shared memory"));
+    assert!(message.contains("IPC namespace"));
+    assert!(message.contains("RequestResponseOpenError::DoesNotExist"));
 }
 
-#[cfg(feature = "perception-results")]
 #[tokio::test]
 async fn session_clones_share_the_iceoryx_client() {
     let node = NodeBuilder::new()
@@ -78,7 +77,6 @@ async fn session_clones_share_the_iceoryx_client() {
     assert_eq!(service.dynamic_config().number_of_clients(), 0);
 }
 
-#[cfg(feature = "perception-results")]
 #[tokio::test]
 async fn connection_survives_first_request_timeout() {
     use std::time::Duration;
@@ -111,7 +109,6 @@ async fn connection_survives_first_request_timeout() {
     assert_eq!(service.dynamic_config().number_of_clients(), 1);
 }
 
-#[cfg(feature = "perception-results")]
 #[tokio::test]
 async fn get_result_reports_an_incompatible_iceoryx_service() {
     let node = NodeBuilder::new()
@@ -130,10 +127,7 @@ async fn get_result_reports_an_incompatible_iceoryx_service() {
     else {
         panic!("expected a transport error for the incompatible iceoryx2 service");
     };
-    assert_eq!(
-        message,
-        "RequestResponseOpenError::IncompatibleRequestOrResponseType"
-    );
+    assert!(message.contains("RequestResponseOpenError::IncompatibleRequestOrResponseType"));
 }
 
 async fn connect_test_session(server: &MockServerHandle) -> PerceptionSession {

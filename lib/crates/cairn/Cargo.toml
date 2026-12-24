@@ -15,9 +15,6 @@ include = ["src/**", "README.md", "bom.json", "LICENSE", "SBOM-DISCLAIMER.txt", 
 name = "cairn"
 path = "src/lib.rs"
 
-[features]
-perception-results = ["cairn-perception/perception-results"]
-
 [dependencies]
 cairn-media = { workspace = true }
 cairn-notification = { workspace = true }

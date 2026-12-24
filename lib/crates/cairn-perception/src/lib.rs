@@ -9,13 +9,11 @@ mod model_result;
 mod model_result_types;
 /// Debug output configuration.
 pub mod output;
-/// Perception result payload decoding.
-pub mod result;
-// Compile the shared contract now; the transport client will consume it later.
 #[allow(dead_code, unused_imports)]
 mod perception_inference_result;
-#[cfg(feature = "perception-results")]
 mod perception_response;
+/// Perception result payload decoding.
+pub mod result;
 mod session;
 mod source_configuration;
 mod validation_result;
@@ -23,7 +21,6 @@ mod validation_result;
 pub mod workflow;
 
 pub use client::{Perception, PerceptionError};
-#[cfg(feature = "perception-results")]
 pub use perception_response::{PerceptionFrame, PerceptionResponse};
 pub use result::{
     DecodedEnvelopeContext, ExternalPayload, MalformedKnownPayload, PerceptionPayload,

@@ -7,7 +7,6 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
 use crate::perception_result::PyPerceptionResult;
 
-#[cfg(feature = "perception-results")]
 use {
     crate::perception::perception_error,
     bytes::Bytes,
@@ -51,7 +50,6 @@ pub(crate) struct PyPerceptionSample {
     pixel_format: Option<String>,
 }
 
-#[cfg(feature = "perception-results")]
 impl PyPerceptionSample {
     pub(crate) fn new(
         py: Python<'_>,
@@ -105,7 +103,6 @@ impl PyPerceptionSample {
     }
 }
 
-#[cfg(feature = "perception-results")]
 struct PendingRequest {
     session: PerceptionSession,
     include_frame: bool,
@@ -116,7 +113,6 @@ struct PendingRequest {
 /// Use ``async with session.get_result() as sample:`` to request a frame
 /// alongside the results, or pass ``include_frame=False`` for results alone.
 /// Acquisition and the timeout (2.0 seconds by default) start on context entry.
-#[cfg(feature = "perception-results")]
 #[gen_stub_pyclass]
 #[pyclass(module = "cairn.perception", name = "ResultRequest")]
 pub(crate) struct PyResultRequest {
@@ -125,7 +121,6 @@ pub(crate) struct PyResultRequest {
     sample: Option<Py<PyWeakrefReference>>,
 }
 
-#[cfg(feature = "perception-results")]
 impl PyResultRequest {
     pub(crate) fn new(session: PerceptionSession, include_frame: bool, timeout: Duration) -> Self {
         Self {
@@ -139,7 +134,6 @@ impl PyResultRequest {
     }
 }
 
-#[cfg(feature = "perception-results")]
 #[gen_stub_pymethods]
 #[pymethods]
 impl PyResultRequest {
@@ -190,7 +184,6 @@ impl PyResultRequest {
     }
 }
 
-#[cfg(feature = "perception-results")]
 pub(crate) fn timeout_duration(seconds: f64) -> PyResult<Duration> {
     match Duration::try_from_secs_f64(seconds) {
         Ok(duration) if !duration.is_zero() => Ok(duration),

@@ -22,7 +22,6 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pyclass_enum, gen_stub_py
 use tokio::sync::Mutex;
 
 use crate::camera_types::PyStreamConfiguration;
-#[cfg(feature = "perception-results")]
 use crate::perception_sample::{PyResultRequest, timeout_duration};
 
 macro_rules! create_perception_exception {
@@ -446,10 +445,17 @@ pub struct PyPerceptionSession(RustPerceptionSession);
 #[pymethods]
 impl PyPerceptionSession {
     /// Request one perception sample through an async context manager.
-    /// Requires a service that supports shared-memory sample access.
+    ///
     /// A frame is requested by default. Pass ``include_frame=False`` to
-    /// request inference results without a frame.
-    #[cfg(feature = "perception-results")]
+    /// request inference results without frame pixels.
+    ///
+    /// Both modes require sharing the Perception service's IPC namespace
+    /// and iceoryx2 directory. Session management only requires a gRPC
+    /// connection.
+    ///
+    /// The first request establishes a shared-memory connection that subsequent
+    /// requests reuse. A request timeout does not cancel connection initialization.
+    /// If setup fails, the next request retries.
     #[gen_stub(override_return_type(type_repr = "ResultRequest"))]
     #[pyo3(signature = (*, include_frame=true, timeout=2.0))]
     fn get_result(&self, include_frame: bool, timeout: f64) -> PyResult<PyResultRequest> {
@@ -799,9 +805,7 @@ pub(crate) fn register(parent: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyPerceptionWorkflow>()?;
     module.add_class::<PyPerception>()?;
     crate::perception_result::register(&module)?;
-    #[cfg(feature = "perception-results")]
     module.add_class::<crate::perception_sample::PyPerceptionSample>()?;
-    #[cfg(feature = "perception-results")]
     module.add_class::<PyResultRequest>()?;
     parent.add_submodule(&module)?;
     parent

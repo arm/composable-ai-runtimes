@@ -6,11 +6,15 @@ use crate::{PerceptionError, PerceptionResult};
 use iceoryx2::response::Response;
 use iceoryx2::service::ipc_threadsafe;
 
+/// A single shared-memory response from a perception session.
 pub struct PerceptionResponse {
+    /// Decoded inference results, if supplied.
     pub results: Option<PerceptionResult>,
+    /// The requested frame, if supplied.
     pub frame: Option<PerceptionFrame>,
 }
 
+/// A read-only frame that holds its shared-memory buffer until dropped.
 pub struct PerceptionFrame {
     response: Response<ipc_threadsafe::Service, [u8], ()>,
 }
@@ -46,6 +50,7 @@ impl PerceptionResponse {
 }
 
 impl PerceptionFrame {
+    /// Number of channels per pixel.
     pub fn channels(&self) -> u32 {
         let result = flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
             .expect("PerceptionFrame must contain a valid FlatBuffer");
@@ -56,6 +61,7 @@ impl PerceptionFrame {
             .expect("PerceptionFrame must contain a recognized pixel format")
     }
 
+    /// Frame width in pixels.
     pub fn width(&self) -> u32 {
         flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
             .expect("PerceptionFrame must contain a valid FlatBuffer")
@@ -63,6 +69,7 @@ impl PerceptionFrame {
             .expect("PerceptionFrame response must contain a frame")
             .width()
     }
+    /// Frame height in pixels.
     pub fn height(&self) -> u32 {
         flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
             .expect("PerceptionFrame must contain a valid FlatBuffer")
@@ -70,6 +77,7 @@ impl PerceptionFrame {
             .expect("PerceptionFrame response must contain a frame")
             .height()
     }
+    /// Channel order or grayscale format of the pixels.
     pub fn pixel_format(&self) -> &str {
         let format = flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
             .expect("PerceptionFrame must contain a valid FlatBuffer")
@@ -87,6 +95,7 @@ impl PerceptionFrame {
                 .expect("PerceptionFrame must contain a recognized pixel format"),
         }
     }
+    /// Packed pixel bytes in row order.
     pub fn bytes(&self) -> &[u8] {
         flatbuffers::root::<PerceptionInferenceResult<'_>>(self.response.payload())
             .expect("PerceptionFrame must contain a valid FlatBuffer")

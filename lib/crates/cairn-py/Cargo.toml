@@ -16,7 +16,6 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 extension-module = ["pyo3/extension-module"]
-perception-results = ["cairn/perception-results"]
 
 [dependencies]
 bytes = "=1.11.1"

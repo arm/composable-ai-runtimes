@@ -33,15 +33,6 @@ stages = ["pre-push"]
 files = { glob = ["**/*.rs", "**/Cargo.toml"] }
 
 [[repos.hooks]]
-id = "cargo-test-perception-results"
-name = "cargo test (perception results)"
-language = "system"
-entry = "cargo test -p arm-cairn-perception --features perception-results --lib --tests"
-pass_filenames = false
-stages = ["pre-push"]
-files = { glob = ["**/*.rs", "**/Cargo.toml"] }
-
-[[repos.hooks]]
 id = "python-stubs-current"
 name = "Python stubs are current"
 language = "system"
