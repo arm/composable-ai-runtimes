@@ -6,10 +6,8 @@ import subprocess
 import time
 from collections.abc import Callable
 
-import grpc
 import pytest
 from grpc_health.v1 import health_pb2, health_pb2_grpc
-from open_perception_kit import packet
 from redis import Redis
 from redis.client import PubSub
 
@@ -89,15 +87,6 @@ def stop_workflow(
     assert response.id == session.id
 
 
-def wait_for_result_event(pubsub: PubSub, channel: str) -> CairnEvent:
-    deadline = time.monotonic() + READINESS_TIMEOUT_SECONDS
-    while time.monotonic() < deadline:
-        message = pubsub.get_message(ignore_subscribe_messages=True, timeout=0.5)
-        if message is not None and message.get("channel") == channel.encode():
-            return CairnEvent.FromString(message["data"])
-    raise TimeoutError(f"Timed out waiting for a result on {channel}")
-
-
 def wait_for_event_types(
     pubsub: PubSub,
     channel: str,
@@ -166,47 +155,13 @@ def test_packaged_service_is_ready_without_models(
     assert response.status == health_pb2.HealthCheckResponse.SERVING
 
 
-def test_byom_blazeface_result_and_stop(
-    e2e_perception_stub: perception_pb2_grpc.PerceptionServiceStub,
-    e2e_redis_url: Callable[[], str],
-) -> None:
-    with (
-        Redis.from_url(e2e_redis_url(), decode_responses=False) as redis_client,
-        redis_client.pubsub() as result_messages,
-    ):
-        result_messages.psubscribe("cairn.perception.sessions.*.results")
-        result_messages.get_message(timeout=1)
-        session = deploy_workflow(
-            e2e_perception_stub,
-            "e2e-byom-blazeface",
-            model_id="byom-blazeface",
-        )
-        try:
-            event = wait_for_result_event(result_messages, session.topics.results)
-            envelope = packet.decode(event.payload)
-            assert envelope.valid(), envelope.error()
-            (payload,) = envelope.for_each(
-                packet.external_key("com.arm.example.blazeface.faces.v1")
-            )
-            faces = json.loads(bytes(payload))["faces"]
-            assert isinstance(faces, list)
-            assert len(faces) > 0, "No faces detected"
-        finally:
-            stop_workflow(e2e_perception_stub, session)
-
-
-def test_deploy_result_and_stop(
+def test_deploy_and_stop_with_debug(
     e2e_perception_stub: perception_pb2_grpc.PerceptionServiceStub,
     e2e_redis_url: Callable[[], str],
 ) -> None:
     with Redis.from_url(e2e_redis_url(), decode_responses=False) as redis_client:
-        with (
-            redis_client.pubsub() as result_messages,
-            redis_client.pubsub() as lifecycle_messages,
-        ):
-            result_messages.psubscribe("cairn.perception.sessions.*.results")
+        with redis_client.pubsub() as lifecycle_messages:
             lifecycle_messages.psubscribe("cairn.perception.sessions.*.events")
-            result_messages.get_message(timeout=1)
             lifecycle_messages.get_message(timeout=1)
             session = deploy_workflow(
                 e2e_perception_stub,
@@ -221,7 +176,6 @@ def test_deploy_result_and_stop(
                     "cairn.perception.session.running",
                 ],
             )
-            event = wait_for_result_event(result_messages, session.topics.results)
             stop_workflow(e2e_perception_stub, session)
             stopped = wait_for_event_types(
                 lifecycle_messages,
@@ -232,11 +186,6 @@ def test_deploy_result_and_stop(
                 ],
             )
 
-    assert event.origin == "cairn.perception-service"
-    assert event.event_type == "cairn.perception.result"
-    assert event.topic == session.topics.results
-    assert event.HasField("timestamp")
-    assert event.payload
     assert session.debug_endpoint == perception_pb2.DebugPorts(
         http_port=9999,
         ws_port=8000,
@@ -306,76 +255,3 @@ def test_stage_control(
         stage_id="objects",
     )
     stop_workflow(e2e_perception_stub, session)
-
-
-def test_concurrent_result_sessions_are_isolated(
-    e2e_perception_stub: perception_pb2_grpc.PerceptionServiceStub,
-    e2e_redis_url: Callable[[], str],
-) -> None:
-    with Redis.from_url(e2e_redis_url(), decode_responses=False) as redis_client:
-        with redis_client.pubsub() as pubsub:
-            pubsub.psubscribe("cairn.perception.sessions.*.results")
-            pubsub.get_message(timeout=1)
-            first = deploy_workflow(e2e_perception_stub, "e2e-workflow-a")
-            second = deploy_workflow(e2e_perception_stub, "e2e-workflow-b")
-            first_event = wait_for_result_event(pubsub, first.topics.results)
-            second_event = wait_for_result_event(pubsub, second.topics.results)
-
-        stop_workflow(e2e_perception_stub, first)
-        with pytest.raises(grpc.RpcError) as error:
-            e2e_perception_stub.DisableStage(
-                perception_pb2.StageControlRequest(
-                    session_id=first.id,
-                    stage_id="objects",
-                ),
-                timeout=RPC_TIMEOUT_SECONDS,
-            )
-        assert isinstance(error.value, grpc.Call)
-        assert error.value.code() == grpc.StatusCode.NOT_FOUND
-
-        with redis_client.pubsub() as pubsub:
-            pubsub.subscribe(second.topics.results)
-            pubsub.get_message(timeout=1)
-            remaining_event = wait_for_result_event(pubsub, second.topics.results)
-
-    assert first.id != second.id
-    assert first.topics.results != second.topics.results
-    assert first_event.topic == first.topics.results
-    assert second_event.topic == second.topics.results
-    assert remaining_event.topic == second.topics.results
-    stop_workflow(e2e_perception_stub, second)
-
-
-def test_result_publication_recovers_after_redis_restart(
-    e2e_perception_stub: perception_pb2_grpc.PerceptionServiceStub,
-    e2e_compose_command: Callable[..., subprocess.CompletedProcess[str]],
-    e2e_redis_url: Callable[[], str],
-) -> None:
-    with Redis.from_url(e2e_redis_url(), decode_responses=False) as redis_client:
-        with redis_client.pubsub() as pubsub:
-            pubsub.psubscribe("cairn.perception.sessions.*.results")
-            pubsub.get_message(timeout=1)
-            session = deploy_workflow(e2e_perception_stub, "e2e-recovery-workflow")
-            wait_for_result_event(pubsub, session.topics.results)
-
-    e2e_compose_command("stop", "--timeout", "5", "messaging-service")
-    try:
-        e2e_compose_command(
-            "up", "--detach", "--wait", "--no-build", "messaging-service"
-        )
-        with Redis.from_url(e2e_redis_url(), decode_responses=False) as redis_client:
-            with redis_client.pubsub() as pubsub:
-                pubsub.subscribe(session.topics.results)
-                pubsub.get_message(timeout=1)
-                recovered_event = wait_for_result_event(
-                    pubsub,
-                    session.topics.results,
-                )
-    finally:
-        e2e_compose_command(
-            "up", "--detach", "--wait", "--no-build", "messaging-service"
-        )
-        stop_workflow(e2e_perception_stub, session)
-
-    assert recovered_event.topic == session.topics.results
-    assert recovered_event.payload

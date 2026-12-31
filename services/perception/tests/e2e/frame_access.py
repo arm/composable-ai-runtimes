@@ -3,14 +3,20 @@
 
 """Run inside the frame-client container against the packaged service."""
 
+import json
 import time
 from collections.abc import Iterator
 
+import grpc
 import iceoryx2 as iox
 import numpy as np
 import pytest
+from open_perception_kit import packet
+from open_perception_kit.fb.open_perception_kit.metadata.BoxDetections import (
+    BoxDetectionsT,
+)
 
-from perception_service._proto.perception.v1 import perception_pb2_grpc
+from perception_service._proto.perception.v1 import perception_pb2, perception_pb2_grpc
 from perception_service.generated.inference_result.v1.PerceptionInferenceResult import (
     PerceptionInferenceResult,
 )
@@ -20,11 +26,14 @@ from perception_service.generated.inference_result.v1.ReplyStatus import ReplySt
 from ..result_client import open_client, request_and_retain_response, send_request
 from .test_deploy_workflow import (
     READINESS_TIMEOUT_SECONDS,
+    RPC_TIMEOUT_SECONDS,
     deploy_workflow,
     stop_workflow,
 )
 
 pytestmark = pytest.mark.e2e
+
+BLAZEFACE_FACES = packet.external_key("com.arm.example.blazeface.faces.v1")
 
 
 @pytest.fixture
@@ -55,7 +64,15 @@ def request_result(
         result = PerceptionInferenceResult.GetRootAs(payload)
         if result.Status() != ReplyStatus.NotReady or time.monotonic() >= deadline:
             assert result.Status() == ReplyStatus.Ok, result.ErrorMessage()
+            assert result.OpkResultPacketLength() > 0
             return result
+
+
+def request_packet(client: iox.Client) -> packet.Envelope:
+    result = request_result(client, include_frame=False)
+    envelope = packet.decode(bytes(result.OpkResultPacketAsNumpy()))
+    assert envelope.valid(), envelope.error()
+    return envelope
 
 
 def test_session_accepts_result_requests(iceoryx_user_client: iox.Client) -> None:
@@ -72,6 +89,7 @@ def test_successful_result_has_sample_info(iceoryx_user_client: iox.Client) -> N
     assert pts_ns is None or 0 <= pts_ns < (1 << 64) - 1
 
 
+@pytest.mark.e2e(frame_source="red")
 def test_result_frame_reconstructs_source_image(
     iceoryx_user_client: iox.Client,
 ) -> None:
@@ -117,3 +135,57 @@ def test_stopped_session_rejects_result_requests(
             assert pending.receive() is None
         finally:
             pending.delete()
+
+
+@pytest.mark.e2e(frame_source="jpeg")
+def test_byom_blazeface_result_and_stop(
+    e2e_perception_stub: perception_pb2_grpc.PerceptionServiceStub,
+) -> None:
+    session = deploy_workflow(
+        e2e_perception_stub, "e2e-byom-blazeface", model_id="byom-blazeface"
+    )
+    try:
+        with open_client(session.id) as client:
+            envelope = request_packet(client)
+        (payload,) = envelope.for_each(BLAZEFACE_FACES)
+        faces = json.loads(bytes(payload))["faces"]
+        assert isinstance(faces, list)
+        assert len(faces) > 0, "No faces detected"
+    finally:
+        stop_workflow(e2e_perception_stub, session)
+
+
+@pytest.mark.e2e(frame_source="jpeg")
+def test_concurrent_result_sessions_are_isolated(
+    e2e_perception_stub: perception_pb2_grpc.PerceptionServiceStub,
+    iceoryx_user_client: iox.Client,
+) -> None:
+    def assert_yolo_result() -> None:
+        result = request_packet(iceoryx_user_client)
+        assert result.contains(BoxDetectionsT)
+        assert not result.contains(BLAZEFACE_FACES)
+
+    session = deploy_workflow(
+        e2e_perception_stub, "e2e-workflow-debug", debug=True, model_id="byom-blazeface"
+    )
+    try:
+        with open_client(session.id) as blazeface_client:
+            result = request_packet(blazeface_client)
+            assert result.contains(BLAZEFACE_FACES)
+            assert not result.contains(BoxDetectionsT)
+            assert_yolo_result()
+    finally:
+        stop_workflow(e2e_perception_stub, session)
+
+    with pytest.raises(grpc.RpcError) as error:
+        e2e_perception_stub.DisableStage(
+            perception_pb2.StageControlRequest(
+                session_id=session.id, stage_id="objects"
+            ),
+            timeout=RPC_TIMEOUT_SECONDS,
+        )
+    assert isinstance(error.value, grpc.Call)
+    assert error.value.code() == grpc.StatusCode.NOT_FOUND
+    assert_yolo_result()
+    # The first reply can consume a sample buffered before the other session stopped.
+    assert_yolo_result()

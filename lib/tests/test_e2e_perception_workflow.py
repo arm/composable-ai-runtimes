@@ -11,19 +11,14 @@ from pathlib import Path
 import pytest
 from cairn import (
     FrameRate,
-    Notification,
-    Notifications,
     Resolution,
     StreamConfiguration,
     StreamFormat,
 )
 from cairn.perception import (
     DeploymentValidationError,
-    FrameContext,
     Perception,
     PerceptionError,
-    PerceptionResult,
-    PerceptionSession,
     PerceptionWorkflow,
     SessionState,
     ValidationResult,
@@ -31,8 +26,6 @@ from cairn.perception import (
 
 pytestmark = pytest.mark.e2e
 PERCEPTION_ROOT = Path(__file__).resolve().parents[2] / "services/perception"
-RESULT_ROUTER_SETTLE_SECONDS = 1
-STOPPED_RESULT_QUIESCENCE_SECONDS = 2
 COMPOSE_COMMAND = (
     "docker",
     "compose",
@@ -44,90 +37,14 @@ COMPOSE_COMMAND = (
 COMPOSE_ENVIRONMENT = {
     **os.environ,
     "COMPOSE_PROJECT_NAME": f"python-sdk-e2e-{os.getpid()}",
+    # Give the first inference time to finish within the SDK's 30-second deadline.
+    "CAIRN_RESULTS_SAMPLE_WAIT_MS": "25000",
 }
 
 
-def test_python_sdk_deploys_a_working_perception_workflow(
-    perception_stack: tuple[str, str],
-) -> None:
-    perception_endpoint, messaging_endpoint = perception_stack
-    source = StreamConfiguration(
-        "gstreamer-test-source",
-        7,
-        StreamFormat(Resolution(640, 480), "YUY2", FrameRate(30, 1)),
-    )
-    workflow = PerceptionWorkflow("python-sdk-e2e", source, output_events=False)
-    workflow.infer("objects", "yolo26n-320")
-
-    async def run() -> tuple[
-        PerceptionSession,
-        Notification,
-        PerceptionResult,
-        str,
-        ValidationResult,
-    ]:
-        service = await Perception.connect(perception_endpoint)
-
-        validation = await service.validate(workflow)
-
-        session = await service.deploy(workflow)
-        result_topic = session.topics.results
-        if result_topic is None:
-            raise AssertionError("deployed session did not expose a results topic")
-
-        received: asyncio.Queue[Notification] = asyncio.Queue()
-        async with await Notifications.connect(messaging_endpoint) as notifications:
-            await notifications.subscribe(result_topic, received.put)
-            notification = await asyncio.wait_for(received.get(), timeout=30)
-            result = PerceptionResult.decode(notification.payload)
-
-            await session.stop()
-            await asyncio.sleep(RESULT_ROUTER_SETTLE_SECONDS)
-            while not received.empty():
-                received.get_nowait()
-            await assert_workflow_stops_publishing_results(
-                received,
-                timeout_seconds=STOPPED_RESULT_QUIESCENCE_SECONDS,
-            )
-
-        return (
-            session,
-            notification,
-            result,
-            result_topic,
-            validation,
-        )
-
-    (
-        session,
-        notification,
-        result,
-        result_topic,
-        validation,
-    ) = asyncio.run(run())
-
-    assert session.id
-    assert validation.valid
-    assert not validation.errors
-    assert session.workflow_name == "python-sdk-e2e"
-    assert session.topics.events is None
-    assert any(
-        stage.name == "objects" and stage.model_id == "yolo26n-320"
-        for stage in session.stages
-    )
-    assert notification.channel == result_topic
-    assert notification.payload
-    frame_contexts = [
-        entry for entry in result.entries if isinstance(entry, FrameContext)
-    ]
-    assert frame_contexts
-    assert all(entry.schema_major == 1 for entry in frame_contexts)
-
-
 def test_python_sdk_lists_running_and_stopped_sessions(
-    perception_stack: tuple[str, str],
+    perception_endpoint: str,
 ) -> None:
-    perception_endpoint, _ = perception_stack
     source = StreamConfiguration(
         "gstreamer-test-source",
         7,
@@ -156,9 +73,8 @@ def test_python_sdk_lists_running_and_stopped_sessions(
 
 
 def test_python_sdk_gets_a_session_from_the_service(
-    perception_stack: tuple[str, str],
+    perception_endpoint: str,
 ) -> None:
-    perception_endpoint, _ = perception_stack
     source = StreamConfiguration(
         "gstreamer-test-source",
         7,
@@ -188,10 +104,8 @@ def test_python_sdk_gets_a_session_from_the_service(
 
 
 def test_python_sdk_rejects_a_missing_session(
-    perception_stack: tuple[str, str],
+    perception_endpoint: str,
 ) -> None:
-    perception_endpoint, _ = perception_stack
-
     async def run() -> None:
         service = await Perception.connect(perception_endpoint)
         with pytest.raises(
@@ -203,55 +117,9 @@ def test_python_sdk_rejects_a_missing_session(
     asyncio.run(run())
 
 
-def test_python_sdk_controls_perception_stages(
-    perception_stack: tuple[str, str],
-) -> None:
-    perception_endpoint, messaging_endpoint = perception_stack
-    source = StreamConfiguration(
-        "gstreamer-test-source",
-        7,
-        StreamFormat(Resolution(640, 480), "YUY2", FrameRate(30, 1)),
-    )
-    workflow = PerceptionWorkflow("python-sdk-stage-control-e2e", source, output_events=False)
-    stage = workflow.infer("objects", "yolo26n-320")
-
-    async def run() -> None:
-        service = await Perception.connect(perception_endpoint)
-        session = await service.deploy(workflow)
-        try:
-            result_topic = session.topics.results
-            if result_topic is None:
-                raise AssertionError("deployed session did not expose a results topic")
-
-            received: asyncio.Queue[Notification] = asyncio.Queue()
-            async with await Notifications.connect(messaging_endpoint) as notifications:
-                await notifications.subscribe(result_topic, received.put)
-                await asyncio.wait_for(received.get(), timeout=30)
-
-                assert await session.disable_stage(stage.id) is None
-                disabled = await session.get_status()
-                assert disabled.disabled_stage_ids == [stage.id]
-                for control in (session.disable_stage, session.enable_stage):
-                    with pytest.raises(PerceptionError):
-                        await control("missing-stage")
-                resolved_stage = next(item for item in session.stages if item.id == stage.id)
-                assert resolved_stage.controllable
-                assert await session.enable_stage(resolved_stage.id) is None
-                enabled = await session.get_status()
-                assert enabled.disabled_stage_ids == []
-                while not received.empty():
-                    received.get_nowait()
-                await asyncio.wait_for(received.get(), timeout=30)
-        finally:
-            await session.stop()
-
-    asyncio.run(run())
-
-
 def test_python_sdk_reads_session_status_from_the_service(
-    perception_stack: tuple[str, str],
+    perception_endpoint: str,
 ) -> None:
-    perception_endpoint, _ = perception_stack
     source = StreamConfiguration(
         "gstreamer-test-source",
         7,
@@ -280,9 +148,8 @@ def test_python_sdk_reads_session_status_from_the_service(
 
 
 def test_python_sdk_get_and_list_handles_share_session_snapshot(
-    perception_stack: tuple[str, str],
+    perception_endpoint: str,
 ) -> None:
-    perception_endpoint, _ = perception_stack
     source = StreamConfiguration(
         "gstreamer-test-source",
         7,
@@ -325,9 +192,8 @@ def test_python_sdk_get_and_list_handles_share_session_snapshot(
 
 
 def test_python_sdk_fails_to_deploy_a_broken_workflow(
-    perception_stack: tuple[str, str],
+    perception_endpoint: str,
 ) -> None:
-    perception_endpoint, _ = perception_stack
     source = StreamConfiguration(
         "gstreamer-test-source",
         7,
@@ -368,29 +234,44 @@ def test_python_sdk_fails_to_deploy_a_broken_workflow(
     ] == expected_issues
 
 
-async def assert_workflow_stops_publishing_results(
-    queue: asyncio.Queue[Notification],
-    *,
-    timeout_seconds: float,
-) -> None:
-    try:
-        unexpected_notification = await asyncio.wait_for(
-            queue.get(),
-            timeout=timeout_seconds,
-        )
-    except TimeoutError:
-        return
-
-    raise AssertionError(
-        "workflow continued publishing results after session.stop(): "
-        f"{unexpected_notification.channel}"
+@pytest.mark.usefixtures("perception_endpoint")
+def test_python_sdk_get_result(tmp_path: Path) -> None:
+    """Build the SDK wheel on the host and test it inside Perception's IPC namespace."""
+    client = Path(__file__).with_name("get_result.py")
+    subprocess.run(
+        ["uv", "build", "--wheel", "--out-dir", tmp_path],
+        cwd=client.parents[1],
+        check=True,
+        timeout=1800,
     )
+    (wheel,) = tmp_path.glob("*.whl")
+    try:
+        compose("build", "frame-client")
+        result = compose(
+            "run",
+            "--rm",
+            "--no-deps",
+            "-T",
+            "--volume",
+            f"{wheel}:/app/{wheel.name}:ro",
+            "--volume",
+            f"{client}:/app/get_result.py:ro",
+            "--entrypoint",
+            "sh",
+            "frame-client",
+            "-ec",
+            "uv pip install --offline --no-deps /app/*.whl && "
+            "/app/.venv/bin/python -m pytest -m e2e get_result.py",
+        )
+        print(result.stdout)
+    except subprocess.CalledProcessError as error:
+        pytest.fail(f"{error.stdout}\n{error.stderr}")
 
 
 @pytest.fixture
-def perception_stack(
+def perception_endpoint(
     request: pytest.FixtureRequest,
-) -> Iterator[tuple[str, str]]:
+) -> Iterator[str]:
     try:
         compose(
             "up",
@@ -402,10 +283,7 @@ def perception_stack(
             "messaging-service",
             "perception-service",
         )
-        yield (
-            f"http://{published_address('perception-service', 50053)}",
-            f"http://{published_address('messaging-service', 50054)}",
-        )
+        yield f"http://{published_address('perception-service', 50053)}"
     except BaseException as error:
         print_compose_logs()
         message = getattr(error, "stderr", None) or getattr(error, "stdout", None)

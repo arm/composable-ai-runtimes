@@ -25,6 +25,8 @@ services:
 
   perception-service:
     shm_size: 256m
+    environment:
+      CAIRN_RESULTS_SAMPLE_WAIT_MS:
     image: ${PERCEPTION_E2E_IMAGE:-perception-service:e2e}
     platform: ${PERCEPTION_E2E_PLATFORM:-linux/arm64}
     ports: !override
@@ -53,7 +55,10 @@ services:
     ipc: service:perception-service
     volumes:
       - perception-results-ipc:/tmp/iceoryx2
-    command: ["-m", "e2e", "tests/e2e/frame_access.py"]
+    command:
+      - -m
+      - "e2e(frame_source='${FRAME_TEST_SOURCE:-jpeg}')"
+      - tests/e2e/frame_access.py
 
   pipewire-source:
     environment:
