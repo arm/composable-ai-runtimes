@@ -67,7 +67,7 @@ HASH_COMMENT_SUFFIXES = frozenset(
 HASH_COMMENT_NAMES = frozenset(
     {".dockerignore", ".gitattributes", ".gitignore", "CODEOWNERS", "Dockerfile"}
 )
-SLASH_COMMENT_SUFFIXES = frozenset({".fbs", ".go", ".proto", ".rs"})
+SLASH_COMMENT_SUFFIXES = frozenset({".fbs", ".go", ".proto", ".rs", ".ts", ".tsx"})
 
 
 class HeaderStyle(Enum):
@@ -80,6 +80,7 @@ class HeaderStyle(Enum):
     MARKDOWN = "markdown"
     RST = "rst"
     SLASH = "slash"
+    XML = "xml"
 
 
 @dataclass(frozen=True)
@@ -117,6 +118,8 @@ def header_style(path: PurePosixPath) -> HeaderStyle | None:
         return HeaderStyle.CSS
     if path.suffix == ".rst":
         return HeaderStyle.RST
+    if path.suffix == ".svg":
+        return HeaderStyle.XML
     if path.suffix in SLASH_COMMENT_SUFFIXES or path.name == "go.mod":
         return HeaderStyle.SLASH
     if path.suffix in HASH_COMMENT_SUFFIXES or path.name in HASH_COMMENT_NAMES:
@@ -192,11 +195,12 @@ def _expected_header_pattern(style: HeaderStyle) -> tuple[re.Pattern[str], ...]:
             re.compile(rf"SPDX-License-Identifier: {license_identifier}"),
             re.compile(r"-?#\}"),
         )
+    opening, closing = ("<!--", "-->") if style is HeaderStyle.XML else ("<!---", "--->")
     return (
-        re.compile(r"<!---"),
+        re.compile(opening),
         re.compile(copyright_pattern),
         re.compile(rf"SPDX-License-Identifier: {license_identifier}"),
-        re.compile(r"--->"),
+        re.compile(closing),
     )
 
 

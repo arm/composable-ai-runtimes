@@ -1,0 +1,139 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.page {
+  width: 100%;
+  max-width: var(--arm-layout-max-width);
+  margin-inline: auto;
+  padding-inline: clamp(1.5rem, 4vw, 2rem);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  padding-block: clamp(2rem, 4vw, 3.5rem);
+  align-items: center;
+}
+
+.intro h1 {
+  margin: 0.4rem 0 0.6rem;
+  font-size: clamp(2.6rem, 4vw, 3.4rem);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.intro > p {
+  max-width: 640px;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin-bottom: 1.5rem;
+}
+
+.scene {
+  width: 100%;
+  aspect-ratio: 5 / 3;
+}
+
+.example {
+  --rest: var(--arm-blue);
+  --hover: var(--arm-blue-hover);
+  --focus: #0046cc;
+  display: inline-block;
+  padding: 1rem 1.25rem;
+  border-radius: 128px;
+  font-size: 0.875rem;
+  line-height: 1;
+  color: white;
+  background: var(--rest);
+}
+
+.example::after {
+  content: '↗' / '';
+  margin-inline-start: 0.4rem;
+}
+
+:global(html[data-theme='dark']) .example {
+  --rest: var(--arm-violet-60);
+  --hover: #6023de;
+  --focus: #8047f8;
+}
+
+.example:hover,
+.example:focus-visible {
+  color: white;
+  text-decoration: none;
+  background: var(--hover);
+}
+
+.example:focus-visible {
+  background: var(--focus);
+}
+
+.services {
+  padding-bottom: 3rem;
+}
+
+.services h2 {
+  font-size: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.guides {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-block: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.guide {
+  padding: 1.25rem clamp(1rem, 2vw, 2rem);
+}
+
+.guide + .guide {
+  border-inline-start: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.guide h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ifm-link-color);
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+
+.guide h3::after {
+  content: '→' / '';
+}
+
+.guide p {
+  color: var(--ifm-font-color-base);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.guide:hover,
+.guide:focus-visible {
+  text-decoration: none;
+  background: var(--ifm-color-emphasis-100);
+}
+
+.guide:focus-visible {
+  outline: 2px solid var(--ifm-link-color);
+  outline-offset: -2px;
+}
+
+@media (max-width: 820px) {
+  .hero,
+  .guides {
+    grid-template-columns: 1fr;
+  }
+
+  .guide + .guide {
+    border-inline-start: 0;
+    border-top: 1px solid var(--ifm-color-emphasis-300);
+  }
+}

@@ -1,3 +1,8 @@
+---
+title: Media Service
+description: The Media Service gives your application a consistent way to discover cameras, microphones, and speakers.
+sidebar_position: 1
+---
 <!---
 SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 SPDX-License-Identifier: Apache-2.0
@@ -16,5 +21,5 @@ The Media Service gives your application a consistent way to discover cameras, m
 
 ## Get started
 
-See the [Media Service README](../../services/media/README.md)
+See the [Media Service README](https://github.com/arm/composable-ai-runtimes/blob/main/services/media/README.md)
 for more information.

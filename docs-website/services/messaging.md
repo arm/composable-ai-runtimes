@@ -1,3 +1,8 @@
+---
+title: Messaging Service
+description: The Messaging Service delivers notifications between Cairn services and your applications.
+sidebar_position: 3
+---
 <!---
 SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 SPDX-License-Identifier: Apache-2.0
@@ -20,5 +25,5 @@ and applications can respond to events independently.
 
 ## Get started
 
-See the [Messaging Service README](../../services/messaging/README.md)
+See the [Messaging Service README](https://github.com/arm/composable-ai-runtimes/blob/main/services/messaging/README.md)
 for more information.

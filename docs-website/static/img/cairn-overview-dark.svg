@@ -1,0 +1,49 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+SPDX-License-Identifier: Apache-2.0
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#16122a"/>
+      <stop offset="1" stop-color="#7233f7"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="600" height="360" rx="16"/></clipPath>
+    <path id="pine" d="M0 0l-9 24h4l-9 18h6l-10 18h15v8h6v-8h15L8 42h6L5 24h4Z"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0h600v360H0z"/>
+    <g fill="#f4f8ff">
+      <path d="M145 28a43 43 0 1 0 48 54 45 45 0 0 1-48-54Z"/>
+      <path stroke="#d1bafc" stroke-width="3" stroke-linecap="round" d="M63 72h0m23-38h0m131 24h0m33-34h0m57 42h0m60-28h0m63 24h0m57-28h0m63 40h0"/>
+    </g>
+    <path fill="#0057ff" fill-opacity=".3" d="M0 157 88 116l43 20 85-50 86 57 66-30 67 35 93-71 72 42v189H0Z"/>
+    <path fill="#0057ff" fill-opacity=".6" d="m0 151 78 26 90-18 111-68 134 98 108-25 79-35v145H0Z"/>
+    <path fill="#e6eeff" d="m209 134 70-43 70 51-38-12-20 6-18-20-17 17-11-4Z"/>
+    <path fill="#0047d6" d="m0 128 65 31 121 37 76-14 97 31 125-33 116-48v200H0Z"/>
+    <path fill="#393551" d="M0 173q73 9 152 50t191 19l257-37v155H0Z"/>
+    <path fill="#080225" fill-opacity=".5" d="M0 248q132 47 257 16t165-42l178-48v186H0Z"/>
+    <path fill="#211b3b" d="M0 270q167 46 276 19t180-19l144-41v131H0Z"/>
+    <path fill="#c7adfc" d="M145 360q14-29 172-54t25-38q219 9 51 39t-60 53Z"/>
+    <g fill="#211b3b">
+      <use href="#pine" transform="translate(48 139) scale(2.2)"/>
+      <use href="#pine" transform="translate(98 195) scale(1.5)"/>
+      <use href="#pine" transform="translate(566 102) scale(2.2)"/>
+      <use href="#pine" transform="translate(517 168) scale(1.4)"/>
+      <use href="#pine" transform="translate(487 208)"/>
+    </g>
+    <g stroke="#080225" stroke-width="13" stroke-linecap="round" fill="none">
+      <path d="m381 207-13 42-21 23h-7m45-64 17 29 6 38h9"/>
+      <path stroke-width="4" d="m418 187 21 88"/>
+    </g>
+    <path fill="#f7a275" d="M383 139h19l5 11-4 1-1 7h-10v10h-12Z"/>
+    <path fill="#080225" d="M380 151q-14-22 10-23 12 0 14 13h-16l-2 10Z"/>
+    <path fill="#f7a275" d="M367 212l3-46q15-18 25-5l8 28 16-6 4 9-26 11-6-10 4 19Z"/>
+    <rect fill="#211b3b" x="353" y="155" width="25" height="47" rx="9" transform="rotate(11 365 178)"/>
+    <path fill="none" stroke="#d1bafc" stroke-width="3" d="M327 114h108v174H327Z"/>
+    <path fill="#d1bafc" d="M325.5 114V89q0-5 5-5h101q5 0 5 5v25Z"/>
+    <text x="381" y="105" text-anchor="middle" fill="#080225" font-family="Arial, sans-serif" font-size="16" font-weight="600">person 96%</text>
+    <path fill="none" stroke="white" stroke-width="3" d="M24 52V24h28m496 0h28v28m0 256v28h-28m-496 0H24v-28"/>
+  </g>
+</svg>

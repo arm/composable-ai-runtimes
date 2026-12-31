@@ -1,0 +1,10 @@
+{
+  "siteLabel": "Cairn",
+  "indexPageDirectory": "landing-page",
+  "navbarItems": [
+    { "label": "Services", "to": "/#services", "activeBaseRegex": "(^|/)services(?:/|$)", "position": "left" }
+  ],
+  "sidebarDirectoryMap": {
+    "services": ["services"]
+  }
+}

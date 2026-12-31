@@ -1,3 +1,8 @@
+---
+title: Perception Service
+description: The Perception Service uses Open Perception Kit (OPK) to run computer vision models on live camera streams.
+sidebar_position: 2
+---
 <!---
 SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 SPDX-License-Identifier: Apache-2.0
@@ -21,5 +26,5 @@ without having to build or maintain a video processing pipeline.
 
 ## Get started
 
-See the [Perception Service README](../../services/perception/README.md)
+See the [Perception Service README](https://github.com/arm/composable-ai-runtimes/blob/main/services/perception/README.md)
 for more information.
