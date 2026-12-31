@@ -14,8 +14,6 @@ from perception_service.workflow.stages.inference_result_export import (
     InferenceResultExportStageDefinition,
 )
 from perception_service.workflow.stages.output import FakeSinkStageDefinition
-from perception_service.workflow.stages.opk_comm import OpkCommStageDefinition
-from perception_service.opk.config import OpkCommEndpoint
 
 
 class PipelineBuildError(ValueError):
@@ -89,11 +87,7 @@ class PipelineBuilder:
     def __init__(self, stage_factory: StageFactory) -> None:
         self._stage_factory = stage_factory
 
-    def build_pipeline(
-        self,
-        workflow_spec: WorkflowSpec,
-        opk_comm_endpoint: OpkCommEndpoint | None = None,
-    ) -> PerceptionPipeline:
+    def build_pipeline(self, workflow_spec: WorkflowSpec) -> PerceptionPipeline:
         if workflow_spec.source.WhichOneof("source") != "camera":
             raise PipelineBuildError(
                 "workflow must define a supported source",
@@ -104,22 +98,13 @@ class PipelineBuilder:
             workflow_spec.output if workflow_spec.HasField("output") else None
         )
 
-        additive_stages = self._stage_factory.create_additive_stages()
-        if opk_comm_endpoint is not None:
-            additive_stages = tuple(
-                OpkCommStageDefinition(opk_comm_endpoint)
-                if isinstance(stage, OpkCommStageDefinition)
-                else stage
-                for stage in additive_stages
-            )
-
         stages = [
             self._stage_factory.create_stage(workflow_spec.source.camera),
             *(
                 self._stage_factory.create_stage(stage)
                 for stage in workflow_spec.stages
             ),
-            *additive_stages,
+            *self._stage_factory.create_additive_stages(),
             InferenceResultExportStageDefinition(),
             output_stage,
         ]

@@ -3,7 +3,6 @@
 
 from perception_service._proto.media.v1 import stream_configuration_pb2 as media_pb2
 from perception_service._proto.perception.v1 import perception_pb2
-from perception_service.opk.config import OpkCommEndpoint
 from perception_service.workflow.model_registry import ModelRegistry
 from perception_service.workflow.stage import (
     StageDefinition,
@@ -76,13 +75,8 @@ def workflow(
     )
 
 
-def create_stage_dependencies(
-    opk_comm_endpoint: OpkCommEndpoint = OpkCommEndpoint(),
-) -> StageDependencies:
-    return StageDependencies(
-        model_registry=ModelRegistry([], MODEL_VALIDATOR),
-        opk_comm_endpoint=opk_comm_endpoint,
-    )
+def create_stage_dependencies() -> StageDependencies:
+    return StageDependencies(model_registry=ModelRegistry([], MODEL_VALIDATOR))
 
 
 def create_stage_factory(
@@ -117,9 +111,5 @@ def create_stage_factory(
     )
     if include_additive_stages:
         factory.register_additive_stage(lambda _: OpkPerformanceStageDefinition())
-        factory.register_additive_stage(
-            lambda dependencies: OpkCommStageDefinition(
-                dependencies.opk_comm_endpoint,
-            )
-        )
+        factory.register_additive_stage(lambda _: OpkCommStageDefinition())
     return factory

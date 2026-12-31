@@ -32,8 +32,6 @@ pub struct DebugPorts {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 /// Redis topics allocated to a perception session.
 pub struct SessionTopics {
-    /// Topic carrying inference results, when allocated.
-    pub results: Option<String>,
     /// Topic carrying session events, when allocated.
     pub events: Option<String>,
 }
@@ -41,7 +39,6 @@ pub struct SessionTopics {
 impl From<ProtoSessionTopics> for SessionTopics {
     fn from(topics: ProtoSessionTopics) -> Self {
         Self {
-            results: (!topics.results.is_empty()).then_some(topics.results),
             events: (!topics.events.is_empty()).then_some(topics.events),
         }
     }

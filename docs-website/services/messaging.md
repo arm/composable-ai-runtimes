@@ -17,7 +17,7 @@ and applications can respond to events independently.
 ## Capabilities
 
 - **Service events:** receive [Media device events](media.md) and
-  [Perception results and lifecycle events](perception.md).
+  [Perception session and stage lifecycle events](perception.md).
 - **Topic subscriptions:** subscribe asynchronous Python handlers to the topics
   your application needs.
 - **Subscription management:** remove individual subscriptions or close them all

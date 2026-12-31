@@ -21,7 +21,8 @@ without having to build or maintain a video processing pipeline.
   configurations from [Media](media.md) and models installed in the service.
 - **Session control:** inspect and stop sessions, and enable or disable
   inference stages.
-- **Results and events:** receive inference results and session lifecycle events
+- **Results and events:** request inference results and optional frames through
+  shared memory with `session.get_result()`. Receive session and stage events
   through [Messaging](messaging.md).
 
 ## Get started

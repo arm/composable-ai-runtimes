@@ -4,7 +4,6 @@
 import pytest
 
 from perception_service._proto.perception.v1 import perception_pb2
-from perception_service.opk.config import OpkCommEndpoint
 from perception_service.workflow.pipeline import (
     PerceptionPipeline,
     PipelineBuilder,
@@ -84,9 +83,7 @@ def test_construct_pipeline_joins_trimmed_fragments_in_stage_order() -> None:
 
 
 def test_construct_pipeline_inserts_registered_additive_stages() -> None:
-    dependencies = create_stage_dependencies(
-        OpkCommEndpoint(host="127.0.0.2", port=7002)
-    )
+    dependencies = create_stage_dependencies()
     pipeline = PipelineBuilder(
         create_stage_factory(dependencies, include_additive_stages=True)
     ).build_pipeline(workflow())
@@ -95,7 +92,7 @@ def test_construct_pipeline_inserts_registered_additive_stages() -> None:
 
     assert compiled.description == (
         "source ! caps ! objects ! opkperformance ! "
-        f"opkcomm name={OPK_RESULT_PROVIDER} method=websocket ws-port=7002 endpoint=/ws ! "
+        f"opkcomm name={OPK_RESULT_PROVIDER} method=none ! "
         "tee name=inference_result_export "
         "inference_result_export. ! queue name=inference_result_export_queue "
         "max-size-buffers=1 max-size-bytes=0 max-size-time=0 "
@@ -122,7 +119,7 @@ def test_construct_pipeline_inserts_registered_additive_stages() -> None:
 
 
 def test_construct_pipeline_adds_each_registered_extension_once() -> None:
-    dependencies = create_stage_dependencies(OpkCommEndpoint())
+    dependencies = create_stage_dependencies()
     pipeline = PipelineBuilder(
         create_stage_factory(dependencies, include_additive_stages=True)
     ).build_pipeline(
@@ -140,22 +137,6 @@ def test_construct_pipeline_adds_each_registered_extension_once() -> None:
         )
         == 1
     )
-
-
-def test_result_output_uses_reserved_endpoint() -> None:
-    builder = PipelineBuilder(
-        create_stage_factory(
-            create_stage_dependencies(),
-            include_additive_stages=True,
-        )
-    )
-
-    compiled = builder.build_pipeline(
-        workflow(),
-        OpkCommEndpoint(port=7010),
-    ).compile()
-
-    assert "ws-port=7010" in compiled.description
 
 
 @pytest.mark.parametrize("fragments", [(), ("   ",)])

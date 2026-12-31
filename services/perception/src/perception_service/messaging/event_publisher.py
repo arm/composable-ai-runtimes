@@ -11,74 +11,49 @@ from enum import StrEnum
 from types import TracebackType
 from typing import Self
 
-from perception_service._proto.messaging.v1.messaging_pb2 import CairnEvent
 from loguru import logger
-from perception_service.messaging import EVENT_ORIGIN
-from perception_service.messaging.topics import session_topic
-from perception_service.opk.frame_results import FrameResultRecord
 from redis.exceptions import RedisError
 
-RedisPublish = Callable[[str, bytes], object]
-RESULT_EVENT_TYPE = "cairn.perception.result"
+from perception_service._proto.messaging.v1.messaging_pb2 import CairnEvent
 
 
-class ResultStat(StrEnum):
+class PublicationStat(StrEnum):
     QUEUE_DROPS = "queue_drops"
-    SOURCE_FRAME_GAPS = "source_frame_gaps"
-    PARSE_FAILURES = "parse_failures"
     PUBLISH_FAILURES = "publish_failures"
     RECONNECTS = "reconnects"
 
 
-class ResultStats:
+class PublicationStats:
     def __init__(self) -> None:
-        self._counts: Counter[ResultStat] = Counter()
+        self._counts: Counter[PublicationStat] = Counter()
         self._lock = threading.Lock()
 
-    def increment(self, name: ResultStat, amount: int = 1) -> int:
+    def increment(self, name: PublicationStat) -> int:
         with self._lock:
-            self._counts[name] += amount
+            self._counts[name] += 1
             return self._counts[name]
 
     def snapshot(self) -> dict[str, int]:
         with self._lock:
-            return {name.value: self._counts[name] for name in ResultStat}
+            return {name.value: self._counts[name] for name in PublicationStat}
 
 
-def source_frame_gap(previous: int | None, current: int) -> int:
-    return 0 if previous is None else max(0, current - previous - 1)
-
-
-def result_event(result: FrameResultRecord, topic: str) -> CairnEvent:
-    event = CairnEvent(
-        origin=EVENT_ORIGIN,
-        event_type=RESULT_EVENT_TYPE,
-        topic=topic,
-        payload=result.packet,
-    )
-    event.timestamp.GetCurrentTime()
-    return event
-
-
-class _RedisPublisher:
+class RedisEventPublisher:
     def __init__(
         self,
-        publish: RedisPublish,
-        stats: ResultStats,
+        publish: Callable[[str, bytes], object],
+        stats: PublicationStats,
         max_queue_size: int = 64,
-        *,
-        queue_name: str,
     ) -> None:
         if max_queue_size < 1:
             raise ValueError("max_queue_size must be positive")
         self._publish = publish
         self._stats = stats
-        self._queue_name = queue_name
         self._queue: queue.Queue[CairnEvent] = queue.Queue(max_queue_size)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def _submit(self, event: CairnEvent) -> None:
+    def submit(self, event: CairnEvent) -> None:
         while True:
             try:
                 self._queue.put_nowait(event)
@@ -89,21 +64,20 @@ class _RedisPublisher:
                 except queue.Empty:
                     continue
                 self._queue.task_done()
-                total = self._stats.increment(ResultStat.QUEUE_DROPS)
+                total = self._stats.increment(PublicationStat.QUEUE_DROPS)
                 logger.warning(
-                    "Redis {} queue full; dropped {} (queue_drops={})",
-                    self._queue_name,
+                    "Redis lifecycle queue full; dropped {} (queue_drops={})",
                     dropped.event_type,
                     total,
                 )
 
     def start(self) -> None:
         if self._thread is not None:
-            raise RuntimeError(f"Redis {self._queue_name} publisher is already running")
+            raise RuntimeError("Redis lifecycle publisher is already running")
         self._stop.clear()
         self._thread = threading.Thread(
             target=self._run,
-            name=f"redis-{self._queue_name}-publisher",
+            name="redis-lifecycle-publisher",
             daemon=True,
         )
         self._thread.start()
@@ -130,28 +104,25 @@ class _RedisPublisher:
             try:
                 self._publish(event.topic, event.SerializeToString())
             except RedisError as error:
-                failures = self._stats.increment(ResultStat.PUBLISH_FAILURES)
+                failures = self._stats.increment(PublicationStat.PUBLISH_FAILURES)
                 if not disconnected:
                     logger.warning(
-                        "Redis {} publish failed (publish_failures={}): {}",
-                        self._queue_name,
+                        "Redis lifecycle publish failed (publish_failures={}): {}",
                         failures,
                         error,
                     )
                     disconnected = True
             except Exception:
-                failures = self._stats.increment(ResultStat.PUBLISH_FAILURES)
+                failures = self._stats.increment(PublicationStat.PUBLISH_FAILURES)
                 logger.exception(
-                    "Unexpected Redis {} publish failure (publish_failures={})",
-                    self._queue_name,
+                    "Unexpected Redis lifecycle publish failure (publish_failures={})",
                     failures,
                 )
             else:
                 if disconnected:
-                    reconnects = self._stats.increment(ResultStat.RECONNECTS)
+                    reconnects = self._stats.increment(PublicationStat.RECONNECTS)
                     logger.info(
-                        "Redis {} publication recovered (reconnects={})",
-                        self._queue_name,
+                        "Redis lifecycle publication recovered (reconnects={})",
                         reconnects,
                     )
                     disconnected = False
@@ -169,27 +140,3 @@ class _RedisPublisher:
         traceback: TracebackType | None,
     ) -> None:
         self.stop()
-
-
-class RedisEventPublisher(_RedisPublisher):
-    def submit(self, event: CairnEvent) -> None:
-        self._submit(event)
-
-
-class RedisResultPublisher(_RedisPublisher):
-    def __init__(
-        self,
-        publish: RedisPublish,
-        stats: ResultStats,
-        max_queue_size: int = 64,
-    ) -> None:
-        super().__init__(
-            publish,
-            stats,
-            max_queue_size,
-            queue_name="result",
-        )
-
-    def submit(self, session_id: str, result: FrameResultRecord) -> None:
-        topic = session_topic(session_id, "results")
-        self._submit(result_event(result, topic))

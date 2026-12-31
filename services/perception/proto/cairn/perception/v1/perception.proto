@@ -148,7 +148,8 @@ message PerceptionSession {
 }
 
 message SessionTopics {
-  string results = 1;
+  reserved 1;
+  reserved "results";
   string events = 2;
 }
 

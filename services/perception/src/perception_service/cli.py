@@ -7,33 +7,12 @@ from collections.abc import Sequence
 from math import isfinite
 from pathlib import Path
 
-from perception_service.opk.config import (
-    DEFAULT_OPK_COMM_HOST,
-    DEFAULT_OPK_COMM_PORT,
-    OpkCommEndpoint,
-)
-
-
 DEFAULT_BIND_HOST = "0.0.0.0"
 DEFAULT_REDIS_URL = "redis://messaging-service:6379/0"
 
 
 def optional_path(value: str) -> Path | None:
     return Path(value) if value else None
-
-
-def opk_comm_host(value: str) -> str:
-    try:
-        return OpkCommEndpoint(host=value).host
-    except ValueError as error:
-        raise argparse.ArgumentTypeError(str(error)) from error
-
-
-def tcp_port(value: str) -> int:
-    try:
-        return OpkCommEndpoint(port=int(value)).port
-    except ValueError as error:
-        raise argparse.ArgumentTypeError(str(error)) from error
 
 
 def positive_int(value: str) -> int:
@@ -77,18 +56,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             "OPK JSON schema directory used to validate model packages; "
             "omit or pass an empty value to skip JSON Schema validation"
         ),
-    )
-    parser.add_argument(
-        "--opk-comm-host",
-        type=opk_comm_host,
-        default=DEFAULT_OPK_COMM_HOST,
-        help="host used to consume the internal opkcomm WebSocket stream",
-    )
-    parser.add_argument(
-        "--opk-comm-first-port",
-        type=tcp_port,
-        default=DEFAULT_OPK_COMM_PORT,
-        help="first port in the internal opkcomm WebSocket range",
     )
     parser.add_argument(
         "--redis-url",

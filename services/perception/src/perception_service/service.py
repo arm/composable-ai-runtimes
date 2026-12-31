@@ -17,18 +17,12 @@ from grpc_health.v1 import health, health_pb2, health_pb2_grpc
 from loguru import logger
 
 from perception_service._proto.perception.v1 import perception_pb2, perception_pb2_grpc
+from perception_service.gstreamer.runtime_policy import MAX_PIPELINES
 from perception_service.messaging.lifecycle import (
     LifecyclePublisher,
     SessionState,
     StageState,
 )
-from perception_service.messaging.topics import session_topic
-from perception_service.opk.config import OpkCommEndpoint
-from perception_service.opk.endpoint_pool import (
-    OpkCommEndpointLease,
-    OpkCommEndpointPool,
-)
-from perception_service.opk.result_router import OpkResultRouter
 from perception_service.pipeline_manager import PipelineEvent, PipelineManager
 from perception_service.pipeline_types import (
     PipelineState,
@@ -44,6 +38,7 @@ from perception_service.errors import (
     FailedPreconditionError,
     InternalError,
     NotFoundError,
+    ResourceExhaustedError,
     ResultEndpointStopError,
     UnavailableError,
 )
@@ -123,10 +118,7 @@ class _SessionMetadata:
             id=self.session_id,
             workflow_name=self.workflow_name,
             stages=self.resolved_stages,
-            topics=perception_pb2.SessionTopics(
-                results=session_topic(self.session_id, "results"),
-                events=self.events_topic,
-            ),
+            topics=perception_pb2.SessionTopics(events=self.events_topic),
         )
         if self.debug_endpoint is not None:
             session.debug_endpoint.CopyFrom(self.debug_endpoint)
@@ -136,7 +128,7 @@ class _SessionMetadata:
 class _SessionPhase(Enum):
     """Resource-ownership phase for one session record."""
 
-    DEPLOYING = auto()  # Pipeline and result routing are being established.
+    DEPLOYING = auto()  # Pipeline and result endpoint are being established.
     ACCEPTED_OWNED = auto()  # Accepted session still owns runtime resources.
     REJECTED_CLEANUP_PENDING = auto()  # Rejected session awaits resource cleanup.
     ACCEPTED_RELEASED = auto()  # Resources released; accepted-session metadata retained.
@@ -153,7 +145,6 @@ class _SessionRecord:
     """Mutable lifecycle and resource ownership for one session."""
 
     metadata: _SessionMetadata
-    pending_lease: OpkCommEndpointLease | None
     phase: _SessionPhase = _SessionPhase.DEPLOYING
     failure_cleanup_future: futures.Future[None] | None = field(default=None, repr=False)
     disabled_stage_ids: set[str] = field(default_factory=set)
@@ -182,16 +173,12 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
         self,
         pipeline_manager: PipelineManager,
         stage_factory: StageFactory,
-        result_router: OpkResultRouter,
-        endpoint_pool: OpkCommEndpointPool,
         lifecycle: LifecyclePublisher,
         result_server: "PerceptionResultServer",
     ) -> None:
         self._pipeline_manager = pipeline_manager
         self._pipeline_builder = PipelineBuilder(stage_factory)
-        self._result_router = result_router
         self._result_server = result_server
-        self._endpoint_pool = endpoint_pool
         self._records: dict[str, _SessionRecord] = {}
         self._records_lock = Lock()
         self._closed = False
@@ -228,45 +215,43 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
             if self._closed:
                 raise UnavailableError("workflow session manager is closed")
         self._retry_rejected_cleanup()
-        lease = self._endpoint_pool.reserve()
-
-        with lease:
-            compiled_pipeline, issues = self._compile_workflow(
-                request.workflow, lease.endpoint
+        compiled_pipeline, issues = self._compile_workflow(request.workflow)
+        if compiled_pipeline is None:
+            return perception_pb2.DeployWorkflowResponse(
+                rejected=perception_pb2.DeploymentRejected(issues=issues),
             )
-            if compiled_pipeline is None:
-                return perception_pb2.DeployWorkflowResponse(
-                    rejected=perception_pb2.DeploymentRejected(issues=issues),
-                )
 
-            metadata = self._deploy_session(request.workflow, compiled_pipeline, lease)
-
+        metadata = self._deploy_session(request.workflow, compiled_pipeline)
         return perception_pb2.DeployWorkflowResponse(
-            accepted=perception_pb2.DeploymentAccepted(
-                session=metadata.to_proto()
-            ),
+            accepted=perception_pb2.DeploymentAccepted(session=metadata.to_proto()),
         )
 
     def _deploy_session(
         self,
         workflow: perception_pb2.WorkflowSpec,
         compiled_pipeline: CompiledPipeline,
-        lease: OpkCommEndpointLease,
     ) -> _SessionMetadata:
         session_id = str(uuid4())
         record = _SessionRecord(
-            _SessionMetadata.from_pipeline(session_id, workflow.name, compiled_pipeline),
-            lease,
+            _SessionMetadata.from_pipeline(session_id, workflow.name, compiled_pipeline)
         )
         with record.operation_lock:
             with self._records_lock:
                 if self._closed:
                     raise UnavailableError("workflow session manager is closed")
+                # Reject excess sessions before publishing a starting event.
+                active = sum(
+                    item.phase is not _SessionPhase.ACCEPTED_RELEASED
+                    for item in self._records.values()
+                )
+                if active >= MAX_PIPELINES:
+                    raise ResourceExhaustedError(
+                        "Perception has reached its pipeline limit"
+                    )
                 if session_id in self._records:
                     raise InternalError(
                         f"session already exists with ID {session_id!r}"
                     )
-                lease.claim()
                 self._records[session_id] = record
 
             try:
@@ -287,8 +272,6 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
                 )
                 reader = self._pipeline_manager.get_result_reader(session_id)
                 self._result_server.open_session(session_id, reader)
-                self._result_router.start(session_id, lease)
-                record.pending_lease = None
                 self._accept_session(record)
             except Exception:
                 self._reject_and_cleanup(record, "deployment failure")
@@ -558,7 +541,7 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
         except Exception:
             logger.exception(
                 "Failed to clean up rejected session {} after {}; "
-                "retaining OPK endpoint for a later cleanup attempt",
+                "retaining session for a later cleanup attempt",
                 record.metadata.session_id,
                 reason,
             )
@@ -581,7 +564,7 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
                 except Exception:
                     logger.exception(
                         "Failed pre-deployment cleanup for rejected session {}; "
-                        "retaining OPK endpoint for a later cleanup attempt",
+                        "retaining session for a later cleanup attempt",
                         record.metadata.session_id,
                     )
 
@@ -594,9 +577,6 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
             self._pipeline_manager.record_operation_failure(session_id, message)
             raise ResultEndpointStopError(message) from error
         self._pipeline_manager.stop_pipeline(session_id)
-        # Successful router startup transfers the lease, even if acceptance fails.
-        if record.pending_lease is None:
-            self._result_router.stop(session_id)
 
     def _cleanup_accepted_record(self, record: _SessionRecord) -> None:
         self._stop_session_resources(record)
@@ -614,9 +594,6 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
         )
 
     def _discard_rejected_record(self, record: _SessionRecord) -> None:
-        lease = record.pending_lease
-        if lease is not None:
-            lease.release()
         with self._records_lock:
             if self._records.get(record.metadata.session_id) is record:
                 del self._records[record.metadata.session_id]
@@ -624,17 +601,13 @@ class PerceptionService(perception_pb2_grpc.PerceptionServiceServicer):
     def _compile_workflow(
         self,
         workflow: perception_pb2.WorkflowSpec,
-        opk_comm_endpoint: OpkCommEndpoint | None = None,
     ) -> tuple[CompiledPipeline | None, list[perception_pb2.ValidationIssue]]:
         workflow_valid, issues = validate_workflow(workflow)
         if not workflow_valid:
             return None, issues
 
         try:
-            pipeline = self._pipeline_builder.build_pipeline(
-                workflow,
-                opk_comm_endpoint,
-            )
+            pipeline = self._pipeline_builder.build_pipeline(workflow)
         except PipelineBuildError as error:
             issues.append(
                 validation_error(

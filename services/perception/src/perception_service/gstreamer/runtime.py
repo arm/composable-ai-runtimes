@@ -28,7 +28,10 @@ from perception_service.gstreamer.errors import (
     RuntimeUnavailableError,
 )
 from perception_service.gstreamer.result_reader import ResultReader
-from perception_service.gstreamer.runtime_policy import validate_runtime_limits
+from perception_service.gstreamer.runtime_policy import (
+    MAX_PIPELINES,
+    validate_runtime_limits,
+)
 from perception_service.workflow.stages.inference_result_export import (
     INFERENCE_RESULT_EXPORT_SINK,
 )
@@ -40,7 +43,6 @@ from perception_service.pipeline_types import (
 )
 
 STATE_CHANGE_TIMEOUT_SECONDS: Final = 5
-MAX_PIPELINES: Final = 16
 
 
 @dataclass

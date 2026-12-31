@@ -30,11 +30,7 @@ def create_stage_factory(dependencies: StageDependencies) -> StageFactory:
         ),
     )
     stage_factory.register_additive_stage(lambda _: OpkPerformanceStageDefinition())
-    stage_factory.register_additive_stage(
-        lambda dependencies: OpkCommStageDefinition(
-            dependencies.opk_comm_endpoint,
-        )
-    )
+    stage_factory.register_additive_stage(lambda _: OpkCommStageDefinition())
     stage_factory.register_stage(
         DebugOutput,
         lambda definition, _: OpkSinkStageDefinition(definition),

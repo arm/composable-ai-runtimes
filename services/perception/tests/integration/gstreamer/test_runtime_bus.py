@@ -145,9 +145,7 @@ def test_runtime_bus_message_reports_pipeline_errors(
 
     backend = MagicMock(spec=GStreamerRuntime)
     manager = PipelineManager(backend, PipelineStore())
-    PerceptionService(
-        manager, MagicMock(), MagicMock(), MagicMock(), lifecycle, MagicMock()
-    )
+    PerceptionService(manager, MagicMock(), lifecycle, MagicMock())
     manager.start_pipeline("pipeline-session", "test-pipeline")
     event_sink: PipelineEventSink = backend.start_pipeline.call_args.args[2]
     runtime, session_id, bus, _ = create_runtime_with_managed_pipeline(event_sink)

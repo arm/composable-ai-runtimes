@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 
 Rust client library for [Composable AI Runtimes (Cairn)](https://github.com/arm/composable-ai-runtimes).
 Cairn provides runtime services for edge and physical AI applications on Arm Linux
-devices. Use this crate to discover cameras, deploy inference workflows through consistent Rust APIs. Its media, perception, and messaging services reduce the boilerplate needed to discover cameras, run inference workflows, and receive detection events.
+devices. Use this crate to discover cameras, deploy inference workflows through consistent Rust APIs. Its media, perception, and messaging services reduce the boilerplate needed to discover cameras, run inference workflows, and request inference results.
 
 The library is imported as `cairn` and groups its APIs by service:
 

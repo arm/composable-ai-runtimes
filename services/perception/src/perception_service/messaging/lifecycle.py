@@ -8,8 +8,7 @@ from enum import StrEnum
 
 from perception_service._proto.messaging.v1.messaging_pb2 import CairnEvent
 from perception_service.messaging import EVENT_ORIGIN
-from perception_service.messaging.result_publisher import RedisEventPublisher
-from perception_service.messaging.topics import session_topic
+from perception_service.messaging.event_publisher import RedisEventPublisher
 
 
 class SessionState(StrEnum):
@@ -46,12 +45,11 @@ class LifecyclePublisher:
                 raise ValueError(f"lifecycle already exists for {session_id!r}")
             self._session_stage_ids[session_id] = frozenset(stage_ids)
             state = SessionState.STARTING
-            self._publish(
+            return self._publish(
                 session_id=session_id,
                 event_type=f"cairn.perception.session.{state.value}",
                 payload={"session_id": session_id, "state": state.value},
             )
-        return session_topic(session_id, "events")
 
     def publish_session(
         self,
@@ -100,12 +98,11 @@ class LifecyclePublisher:
         session_id: str,
         event_type: str,
         payload: dict[str, str],
-    ) -> None:
-        topic = session_topic(session_id, "events")
+    ) -> str:
         event = CairnEvent(
             origin=EVENT_ORIGIN,
             event_type=event_type,
-            topic=topic,
+            topic=f"cairn.perception.sessions.{session_id}.events",
             payload=json.dumps(
                 payload,
                 separators=(",", ":"),
@@ -114,3 +111,4 @@ class LifecyclePublisher:
         )
         event.timestamp.GetCurrentTime()
         self._publisher.submit(event)
+        return event.topic

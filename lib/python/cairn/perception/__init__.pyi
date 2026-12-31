@@ -1503,11 +1503,6 @@ class SessionTopics:
     Opaque notification topics allocated to a deployed session.
     """
     @property
-    def results(self) -> typing.Optional[builtins.str]:
-        r"""
-        Topic carrying inference results, when allocated.
-        """
-    @property
     def events(self) -> typing.Optional[builtins.str]:
         r"""
         Topic carrying session lifecycle events, when allocated.

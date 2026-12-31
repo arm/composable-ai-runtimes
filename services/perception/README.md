@@ -19,8 +19,8 @@ SPDX-License-Identifier: Apache-2.0
 ## Overview
 
 The Perception Service deploys and runs inference workflows on Cairn media
-streams. It manages sessions and publishes results and lifecycle events through
-Messaging Service.
+streams. Applications request inference results and optional frames through
+shared memory. The Messaging Service delivers session and stage events.
 
 ## Installation and prerequisites
 
@@ -56,7 +56,7 @@ change, stop the service and its clients before recreating the IPC volume.
 ### First result: run inference
 
 Save this Compose override as `cairn-perception.override.yaml` to mount your
-models and allow SDK access from the host.
+models and allow session management from the host.
 
 ```yaml
 services:
@@ -84,13 +84,13 @@ To run inference on a camera stream, see the
 ## API
 
 Contract: [`cairn.perception.v1.PerceptionService`](proto/cairn/perception/v1/perception.proto).
-All RPCs below are unary. The Messaging Service delivers inference results.
+All RPCs below are unary.
 
 | RPC | Request | Response / behavior |
 | --- | --- | --- |
 | `ValidateWorkflow` | A `WorkflowSpec`. | Validity, validation issues, and resolved stages. |
 | `DeployWorkflow` | A `WorkflowSpec`. | Accepted session or rejection with validation issues. |
-| `GetSession` | `session_id`. | Session metadata, stages, debug ports, and topics. |
+| `GetSession` | `session_id`. | Session metadata, stages, debug ports, and the optional events topic. |
 | `ListSessions` | Empty request. | Sessions known to the service. |
 | `GetSessionSnapshot` | `session_id`. | Current session status and disabled stage IDs. |
 | `StopSession` | `session_id`. | Session metadata after requesting a stop. |
@@ -120,10 +120,8 @@ schema arguments you still need.
 | `--port` | `50053` | gRPC listener port. |
 | `--model-path` | `/models` | Model package or parent directory; may be repeated. |
 | `--model-schema-path` / `OPK_MODEL_SCHEMA_PATH` | `/opt/opk/share/opk/schemas/json/v2` | Optional OPK JSON schema directory used to validate model packages. |
-| `--opk-comm-host` | `127.0.0.1` | Internal `opkcomm` WebSocket host. |
-| `--opk-comm-first-port` | `7001` | First port in the internal `opkcomm` WebSocket range. |
 | `--redis-url` / `CAIRN_REDIS_URL` | `redis://messaging-service:6379/0` | Redis endpoint for event publication. |
-| `--redis-queue-size` | `64` | Maximum pending messages per event queue. |
+| `--redis-queue-size` | `64` | Maximum pending lifecycle events. |
 | `--redis-timeout` | `1.0` | Redis connect and socket timeout in seconds. |
 | `LOG_LEVEL` | `INFO` | stderr log level. |
 | `CAIRN_RESULTS_SAMPLE_WAIT_MS` | `2000` | Adapter sample wait (0–60000 ms), separate from the SDK deadline. |

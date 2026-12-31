@@ -4,7 +4,6 @@
 import pytest
 
 from perception_service._proto.perception.v1 import perception_pb2
-from perception_service.opk.config import OpkCommEndpoint
 from perception_service.workflow.issues import ValidationCode
 from perception_service.workflow.model_registry import ModelRegistry
 from perception_service.workflow.stage import StageConstructionError, StageDependencies
@@ -106,10 +105,7 @@ def test_opksink_stage_rejects_duplicate_resolved_ports(
 
 def test_stage_factory_registers_opksink_output() -> None:
     definition = create_stage_factory(
-        StageDependencies(
-            model_registry=ModelRegistry([], MODEL_VALIDATOR),
-            opk_comm_endpoint=OpkCommEndpoint(),
-        )
+        StageDependencies(model_registry=ModelRegistry([], MODEL_VALIDATOR))
     ).create_stage(perception_pb2.DebugOutput())
 
     assert isinstance(definition, OpkSinkStageDefinition)

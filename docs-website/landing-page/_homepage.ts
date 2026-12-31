@@ -31,7 +31,7 @@ export const services: ServiceCard[] = [
   },
   {
     name: 'Messaging',
-    description: 'Subscribe to device events, inference results, and session updates from your application.',
+    description: 'Subscribe to device, session, and stage events from your application.',
     to: '/services/messaging',
   },
 ];

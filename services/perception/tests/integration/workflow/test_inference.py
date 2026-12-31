@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from perception_service._proto.perception.v1 import perception_pb2
-from perception_service.opk.config import OpkCommEndpoint
 from perception_service.workflow.issues import ValidationCode
 from perception_service.workflow.model_registry import ModelRegistry
 from perception_service.workflow.stage import (
@@ -91,10 +90,7 @@ def test_inference_stage_rejects_invalid_stage_id(
 def test_stage_factory_injects_shared_model_registry(tmp_path: Path) -> None:
     model_path = create_model(tmp_path / "yolov11")
     registry = ModelRegistry([model_path], VALIDATOR)
-    dependencies = StageDependencies(
-        model_registry=registry,
-        opk_comm_endpoint=OpkCommEndpoint(),
-    )
+    dependencies = StageDependencies(model_registry=registry)
     factory = create_stage_factory(dependencies)
     stage = inference_stage()
 
@@ -107,11 +103,8 @@ def test_stage_factory_injects_shared_model_registry(tmp_path: Path) -> None:
     assert first.construct() == second.construct()
 
 
-def test_stage_factory_injects_opkcomm_endpoint_into_additive_stages() -> None:
-    dependencies = StageDependencies(
-        model_registry=ModelRegistry([], VALIDATOR),
-        opk_comm_endpoint=OpkCommEndpoint(host="127.0.0.2", port=7002),
-    )
+def test_stage_factory_provides_on_demand_results() -> None:
+    dependencies = StageDependencies(model_registry=ModelRegistry([], VALIDATOR))
     factory = create_stage_factory(dependencies)
 
     stages = factory.create_additive_stages()
@@ -122,9 +115,7 @@ def test_stage_factory_injects_opkcomm_endpoint_into_additive_stages() -> None:
     ]
     assert [stage.construct() for stage in stages] == [
         ("opkperformance",),
-        (
-            f"opkcomm name={OPK_RESULT_PROVIDER} method=websocket ws-port=7002 endpoint=/ws",
-        ),
+        (f"opkcomm name={OPK_RESULT_PROVIDER} method=none",),
     ]
 
 

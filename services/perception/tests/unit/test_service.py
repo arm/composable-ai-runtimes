@@ -23,9 +23,6 @@ from perception_service.messaging.lifecycle import (
     SessionState,
     StageState,
 )
-from perception_service.opk.config import OpkCommEndpoint
-from perception_service.opk.endpoint_pool import OpkCommEndpointPool
-from perception_service.opk.result_router import OpkResultRouter, ResultRoutingError
 from perception_service.pipeline_manager import PipelineManager
 from perception_service.pipeline_store import PipelineStore
 from perception_service.pipeline_types import (
@@ -66,7 +63,7 @@ pytestmark = pytest.mark.unit
 
 EXPECTED_PIPELINE_PREFIX = (
     "test-source ! test-inference ! opkperformance ! "
-    f"opkcomm name={OPK_RESULT_PROVIDER} method=websocket ws-port=7001 endpoint=/ws ! "
+    f"opkcomm name={OPK_RESULT_PROVIDER} method=none ! "
     f"{InferenceResultExportStageDefinition().construct()[0]} ! "
 )
 
@@ -183,11 +180,7 @@ def create_test_stage_factory(
         )
     if include_additive_stages:
         stage_factory.register_additive_stage(lambda _: OpkPerformanceStageDefinition())
-        stage_factory.register_additive_stage(
-            lambda stage_dependencies: OpkCommStageDefinition(
-                stage_dependencies.opk_comm_endpoint
-            )
-        )
+        stage_factory.register_additive_stage(lambda _: OpkCommStageDefinition())
     stage_factory.register_stage(
         perception_pb2.DebugOutput,
         lambda definition, _: OpkSinkStageDefinition(definition),
@@ -207,11 +200,6 @@ def workflow() -> perception_pb2.WorkflowSpec:
             )
         ],
     )
-
-
-def create_result_router_stub() -> MagicMock:
-    result_router = MagicMock(spec=OpkResultRouter)
-    return result_router
 
 
 def create_lifecycle_stub() -> MagicMock:
@@ -236,17 +224,11 @@ def running_perception_stub(
     model_registry: ModelRegistry,
     *,
     validate_models: bool = False,
-    result_router: OpkResultRouter | None = None,
     result_server: "PerceptionResultServer | None" = None,
-    endpoint_pool: OpkCommEndpointPool | None = None,
     lifecycle: LifecyclePublisher | None = None,
     max_workers: int = 1,
 ) -> Iterator[perception_pb2_grpc.PerceptionServiceStub]:
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=max_workers))
-    if result_router is None:
-        result_router = create_result_router_stub()
-    if endpoint_pool is None:
-        endpoint_pool = OpkCommEndpointPool(OpkCommEndpoint(), 1)
     if lifecycle is None:
         lifecycle = create_lifecycle_stub()
     perception_pb2_grpc.add_PerceptionServiceServicer_to_server(
@@ -255,15 +237,10 @@ def running_perception_stub(
                 cast("GStreamerRuntime", pipeline_runtime), PipelineStore()
             ),
             create_test_stage_factory(
-                StageDependencies(
-                    model_registry=model_registry,
-                    opk_comm_endpoint=OpkCommEndpoint(),
-                ),
+                StageDependencies(model_registry=model_registry),
                 include_additive_stages=True,
                 validate_models=validate_models,
             ),
-            result_router,
-            endpoint_pool,
             lifecycle,
             result_server if result_server is not None else MagicMock(),
         ),
@@ -311,20 +288,12 @@ def running_service_clients(
     pipeline_runtime: PipelineRuntimeStub,
 ) -> Iterator[ServiceClients]:
     model_registry = ModelRegistry([], MODEL_VALIDATOR)
-    result_router = create_result_router_stub()
     pipeline_manager = PipelineManager(
         cast("GStreamerRuntime", pipeline_runtime), PipelineStore()
     )
     service = PerceptionService(
         pipeline_manager,
-        create_test_stage_factory(
-            StageDependencies(
-                model_registry=model_registry,
-                opk_comm_endpoint=OpkCommEndpoint(),
-            )
-        ),
-        result_router,
-        OpkCommEndpointPool(OpkCommEndpoint(), 1),
+        create_test_stage_factory(StageDependencies(model_registry=model_registry)),
         create_lifecycle_stub(),
         MagicMock(),
     )
@@ -554,9 +523,7 @@ def test_deploy_workflow_starts_compiled_pipeline(
                 id="pipeline-123",
                 workflow_name="camera-inference",
                 stages=expected_resolved_stages(),
-                topics=perception_pb2.SessionTopics(
-                    results="cairn.perception.sessions.pipeline-123.results",
-                ),
+                topics=perception_pb2.SessionTopics(),
             ),
         ),
     )
@@ -629,9 +596,7 @@ def test_deploy_debug_output_returns_resolved_endpoint(
                     ws_port=10001,
                     ctrl_port=10002,
                 ),
-                topics=perception_pb2.SessionTopics(
-                    results="cairn.perception.sessions.pipeline-123.results",
-                ),
+                topics=perception_pb2.SessionTopics(),
             ),
         ),
     )
@@ -749,61 +714,47 @@ def test_unexpected_runtime_stop_failure_returns_internal(
 
 
 @pytest.mark.parametrize(
-    ("runtime_error", "router_error", "expected_status"),
+    ("runtime_error", "endpoint_error", "expected_status"),
     [
         (PipelineError("startup timed out"), None, grpc.StatusCode.UNAVAILABLE),
-        (None, ResultRoutingError("router failed"), grpc.StatusCode.INTERNAL),
+        (None, RuntimeError("endpoint failed"), grpc.StatusCode.INTERNAL),
     ],
-    ids=["runtime-start", "router-start"],
+    ids=["runtime-start", "endpoint-start"],
 )
-def test_failed_startup_cleanup_retains_endpoint_until_retry(
+def test_failed_startup_cleanup_is_retried_before_next_deployment(
     monkeypatch: pytest.MonkeyPatch,
+    perception_stub: perception_pb2_grpc.PerceptionServiceStub,
     pipeline_runtime: PipelineRuntimeStub,
+    result_server: MagicMock,
     runtime_error: Exception | None,
-    router_error: Exception | None,
+    endpoint_error: Exception | None,
     expected_status: grpc.StatusCode,
 ) -> None:
+    monkeypatch.setattr(service_module, "MAX_PIPELINES", 1)
     pipeline_runtime.create_error = runtime_error
     pipeline_runtime.stop_error = RuntimeError("cleanup failed")
-    result_router = create_result_router_stub()
-    result_router.start.side_effect = router_error
-    endpoint_pool = OpkCommEndpointPool(OpkCommEndpoint(), 1)
+    result_server.open_session.side_effect = endpoint_error
+    request = perception_pb2.DeployWorkflowRequest(workflow=workflow())
 
-    with running_perception_stub(
-        pipeline_runtime,
-        ModelRegistry([], MODEL_VALIDATOR),
-        result_router=result_router,
-        endpoint_pool=endpoint_pool,
-    ) as stub:
-        with pytest.raises(grpc.RpcError) as startup_error:
-            stub.DeployWorkflow(
-                perception_pb2.DeployWorkflowRequest(workflow=workflow()),
-                timeout=1,
-            )
-        with pytest.raises(grpc.RpcError) as capacity_error:
-            stub.DeployWorkflow(
-                perception_pb2.DeployWorkflowRequest(workflow=workflow()),
-                timeout=1,
-            )
-        pipeline_runtime.create_error = None
-        pipeline_runtime.stop_error = None
-        stub.StopSession(
-            perception_pb2.StopSessionRequest(session_id="pipeline-123"),
-            timeout=1,
-        )
-        result_router.start.side_effect = None
-        monkeypatch.setattr(service_module, "uuid4", lambda: "recovered-session")
-        recovered = stub.DeployWorkflow(
-            perception_pb2.DeployWorkflowRequest(workflow=workflow()),
-            timeout=1,
-        )
+    with pytest.raises(grpc.RpcError) as error:
+        perception_stub.DeployWorkflow(request, timeout=1)
+    assert isinstance(error.value, grpc.Call)
+    assert error.value.code() == expected_status
 
-    assert isinstance(startup_error.value, grpc.Call)
-    assert startup_error.value.code() == expected_status
+    monkeypatch.setattr(service_module, "uuid4", lambda: "recovered-session")
+    with pytest.raises(grpc.RpcError) as capacity_error:
+        perception_stub.DeployWorkflow(request, timeout=1)
     assert isinstance(capacity_error.value, grpc.Call)
     assert capacity_error.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
-    assert recovered.WhichOneof("outcome") == "accepted"
 
+    pipeline_runtime.create_error = None
+    pipeline_runtime.stop_error = None
+    result_server.open_session.side_effect = None
+    result_server.close_session.reset_mock()
+    recovered = perception_stub.DeployWorkflow(request, timeout=1)
+
+    result_server.close_session.assert_called_once_with("pipeline-123")
+    assert recovered.WhichOneof("outcome") == "accepted"
 
 
 def test_stop_closes_the_session_result_endpoint(
@@ -923,57 +874,17 @@ def test_concurrent_stage_controls_publish_matching_order(
     ]
 
 
-def test_result_router_follows_pipeline_lifecycle(
+def test_result_endpoint_stop_failure_finishes_lifecycle(
     pipeline_runtime: PipelineRuntimeStub,
+    result_server: MagicMock,
 ) -> None:
-    result_router = create_result_router_stub()
-    service = PerceptionService(
-        PipelineManager(cast("GStreamerRuntime", pipeline_runtime), PipelineStore()),
-        create_test_stage_factory(
-            StageDependencies(
-                model_registry=ModelRegistry([], MODEL_VALIDATOR),
-                opk_comm_endpoint=OpkCommEndpoint(),
-            ),
-            include_additive_stages=True,
-        ),
-        result_router,
-        OpkCommEndpointPool(OpkCommEndpoint(port=7010), 1),
-        create_lifecycle_stub(),
-        MagicMock(),
-    )
-    context = MagicMock(spec=grpc.ServicerContext)
-
-    response = service.DeployWorkflow(
-        perception_pb2.DeployWorkflowRequest(workflow=workflow()),
-        context,
-    )
-    service.StopSession(
-        perception_pb2.StopSessionRequest(session_id="pipeline-123"),
-        context,
-    )
-
-    assert "ws-port=7010" in pipeline_runtime.pipeline_descriptions[0]
-    assert response.accepted.session.topics.results == (
-        "cairn.perception.sessions.pipeline-123.results"
-    )
-    result_router.start.assert_called_once()
-    session_id, lease = result_router.start.call_args.args
-    assert session_id == "pipeline-123"
-    assert lease.endpoint == OpkCommEndpoint(port=7010)
-    result_router.stop.assert_called_once_with("pipeline-123")
-
-
-def test_result_router_stop_failure_finishes_lifecycle(
-    pipeline_runtime: PipelineRuntimeStub,
-) -> None:
-    result_router = create_result_router_stub()
-    result_router.stop.side_effect = ResultRoutingError("router unavailable")
+    result_server.close_session.side_effect = RuntimeError("worker did not stop")
     lifecycle = create_lifecycle_stub()
 
     with running_perception_stub(
         pipeline_runtime,
         ModelRegistry([], MODEL_VALIDATOR),
-        result_router=result_router,
+        result_server=result_server,
         lifecycle=lifecycle,
     ) as stub:
         stub.DeployWorkflow(
@@ -988,7 +899,7 @@ def test_result_router_stop_failure_finishes_lifecycle(
 
     assert isinstance(error.value, grpc.Call)
     assert error.value.code() == grpc.StatusCode.INTERNAL
-    assert error.value.details() == "internal server error"
+    assert "Retry StopSession" in error.value.details()
     assert lifecycle.publish_session.call_args_list == [
         call("pipeline-123", SessionState.STOPPING),
         call("pipeline-123", SessionState.FAILED),
@@ -1028,28 +939,26 @@ def test_serve_stops_on_sigterm(monkeypatch: pytest.MonkeyPatch) -> None:
     assert signal_handler.call_args.args == (signal.SIGTERM, signal.SIG_DFL)
 
 
-@pytest.mark.parametrize("failure", ["native", "routing"])
+@pytest.mark.parametrize("failure", ["native", "endpoint"])
 def test_failed_deployment_cleanup_uses_session_id_without_lookup(
     pipeline_runtime: PipelineRuntimeStub,
     monkeypatch: pytest.MonkeyPatch,
+    result_server: MagicMock,
     failure: str,
 ) -> None:
     lookup = MagicMock(
         side_effect=AssertionError("cleanup must use its original session_id")
     )
     monkeypatch.setattr(PipelineManager, "get_pipeline", lookup)
-    result_router = create_result_router_stub()
     if failure == "native":
         pipeline_runtime.create_error = RuntimeError("native failed")
     else:
-        result_router.start.side_effect = RuntimeError("routing failed")
-    endpoint_pool = OpkCommEndpointPool(OpkCommEndpoint(), 1)
+        result_server.open_session.side_effect = RuntimeError("endpoint failed")
 
     with running_perception_stub(
         pipeline_runtime,
         ModelRegistry([], MODEL_VALIDATOR),
-        result_router=result_router,
-        endpoint_pool=endpoint_pool,
+        result_server=result_server,
     ) as stub:
         with pytest.raises(grpc.RpcError):
             stub.DeployWorkflow(
@@ -1061,5 +970,4 @@ def test_failed_deployment_cleanup_uses_session_id_without_lookup(
         2 if failure == "native" else 1
     )
     lookup.assert_not_called()
-    with endpoint_pool.reserve():
-        pass
+    result_server.close_session.assert_called_once_with(session_id)

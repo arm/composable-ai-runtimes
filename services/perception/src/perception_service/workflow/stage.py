@@ -14,7 +14,6 @@ from perception_service._proto.perception.v1.perception_pb2 import (
     ResolvedStageRole,
     ValidationIssue,
 )
-from perception_service.opk.config import OpkCommEndpoint
 from perception_service.workflow.model_registry import ModelRegistry
 
 
@@ -24,7 +23,6 @@ type InputStage = InferenceStage | StreamConfiguration | DebugOutput
 @dataclass(frozen=True)
 class StageDependencies:
     model_registry: ModelRegistry
-    opk_comm_endpoint: OpkCommEndpoint
 
 
 class UnsupportedStageError(LookupError):

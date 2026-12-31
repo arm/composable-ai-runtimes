@@ -22,7 +22,6 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       XDG_RUNTIME_DIR: /run/pipewire
     ports:
-      - "127.0.0.1:7001-7016:7001-7016"
       - host_ip: 127.0.0.1
         target: 9999
         published: 9999
@@ -52,11 +51,6 @@ services:
             - proto/cairn/perception/v1/perception.proto
       messaging:
         publishes:
-          - topic: cairn.perception.sessions.{session_id}.results
-            description: Results produced by deployed perception workflows.
-            events:
-              - event_type: cairn.perception.result
-                content_type: application/octet-stream
           - topic: cairn.perception.sessions.{session_id}.events
             description: Lifecycle updates for a deployed perception workflow.
             events:

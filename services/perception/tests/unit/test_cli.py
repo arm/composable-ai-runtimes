@@ -17,8 +17,6 @@ def test_parse_args_uses_local_service_defaults() -> None:
     assert args.port == 50053
     assert args.model_path is None
     assert args.model_schema_path is None
-    assert args.opk_comm_host == "127.0.0.1"
-    assert args.opk_comm_first_port == 7001
     assert args.redis_url == "redis://messaging-service:6379/0"
     assert args.redis_queue_size == 64
     assert args.redis_timeout == 1.0
@@ -55,26 +53,6 @@ def test_parse_args_accepts_empty_model_schema_path() -> None:
     args = parse_args(["--model-schema-path", ""])
 
     assert args.model_schema_path is None
-
-
-def test_parse_args_accepts_opkcomm_range_start() -> None:
-    args = parse_args(
-        [
-            "--opk-comm-host",
-            "127.0.0.2",
-            "--opk-comm-first-port",
-            "7002",
-        ]
-    )
-
-    assert args.opk_comm_host == "127.0.0.2"
-    assert args.opk_comm_first_port == 7002
-
-
-@pytest.mark.parametrize("port", ["not-a-port", "0", "65536"])
-def test_parse_args_rejects_invalid_opkcomm_port(port: str) -> None:
-    with pytest.raises(SystemExit):
-        parse_args(["--opk-comm-first-port", port])
 
 
 def test_parse_args_accepts_redis_overrides() -> None:

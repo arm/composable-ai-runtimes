@@ -179,8 +179,6 @@ pub struct PerceptionSession {
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SessionTopics {
-    #[prost(string, tag = "1")]
-    pub results: ::prost::alloc::string::String,
     #[prost(string, tag = "2")]
     pub events: ::prost::alloc::string::String,
 }

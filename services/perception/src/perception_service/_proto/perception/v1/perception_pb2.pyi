@@ -214,12 +214,10 @@ class PerceptionSession(_message.Message):
     def __init__(self, id: _Optional[str] = ..., workflow_name: _Optional[str] = ..., stages: _Optional[_Iterable[_Union[ResolvedStage, _Mapping]]] = ..., debug_endpoint: _Optional[_Union[DebugPorts, _Mapping]] = ..., topics: _Optional[_Union[SessionTopics, _Mapping]] = ...) -> None: ...
 
 class SessionTopics(_message.Message):
-    __slots__ = ("results", "events")
-    RESULTS_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("events",)
     EVENTS_FIELD_NUMBER: _ClassVar[int]
-    results: str
     events: str
-    def __init__(self, results: _Optional[str] = ..., events: _Optional[str] = ...) -> None: ...
+    def __init__(self, events: _Optional[str] = ...) -> None: ...
 
 class SessionSnapshot(_message.Message):
     __slots__ = ("status", "disabled_stage_ids")

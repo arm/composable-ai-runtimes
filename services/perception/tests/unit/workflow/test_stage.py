@@ -7,7 +7,6 @@ import pytest
 
 from perception_service._proto.media.v1 import stream_configuration_pb2 as media_pb2
 from perception_service._proto.perception.v1 import perception_pb2
-from perception_service.opk.config import OpkCommEndpoint
 from perception_service.workflow.model_registry import ModelRegistry
 from perception_service.workflow.stage import (
     StageDefinition,
@@ -75,13 +74,8 @@ def test_stage_factory_creates_registered_additive_stages_in_order() -> None:
 
 def test_stage_dependencies_are_immutable_and_required() -> None:
     model_registry = ModelRegistry([], MODEL_VALIDATOR)
-    endpoint = OpkCommEndpoint(host="127.0.0.2", port=7002)
-    dependencies = StageDependencies(
-        model_registry=model_registry,
-        opk_comm_endpoint=endpoint,
-    )
+    dependencies = StageDependencies(model_registry=model_registry)
 
     assert dependencies.model_registry is model_registry
-    assert dependencies.opk_comm_endpoint is endpoint
     with pytest.raises(FrozenInstanceError):
-        setattr(dependencies, "opk_comm_endpoint", OpkCommEndpoint())
+        setattr(dependencies, "model_registry", model_registry)

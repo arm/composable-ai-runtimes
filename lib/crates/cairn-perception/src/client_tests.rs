@@ -54,7 +54,6 @@ async fn get_session_sends_id_and_maps_session_metadata() {
             ctrl_port: 8001,
         }),
         topics: Some(ProtoSessionTopics {
-            results: "custom.results".to_string(),
             events: "custom.events".to_string(),
         }),
     }));
@@ -94,7 +93,6 @@ async fn get_session_sends_id_and_maps_session_metadata() {
     assert_eq!(
         session.topics(),
         &SessionTopics {
-            results: Some("custom.results".to_string()),
             events: Some("custom.events".to_string()),
         }
     );
@@ -185,26 +183,10 @@ async fn list_sessions_returns_empty_list_if_no_sessions_recorded() {
 }
 
 #[test]
-fn session_topics_maps_empty_topic_names_to_none_independently() {
+fn session_topics_maps_empty_events_to_none() {
     assert_eq!(
-        SessionTopics::from(ProtoSessionTopics {
-            results: String::new(),
-            events: "custom.events".to_string(),
-        }),
-        SessionTopics {
-            results: None,
-            events: Some("custom.events".to_string()),
-        }
-    );
-    assert_eq!(
-        SessionTopics::from(ProtoSessionTopics {
-            results: "custom.results".to_string(),
-            events: String::new(),
-        }),
-        SessionTopics {
-            results: Some("custom.results".to_string()),
-            events: None,
-        }
+        SessionTopics::from(ProtoSessionTopics::default()).events,
+        None
     );
 }
 
@@ -229,7 +211,6 @@ async fn list_sessions_maps_session_metadata() {
                     ctrl_port: 8001,
                 }),
                 topics: Some(ProtoSessionTopics {
-                    results: "custom.results".to_string(),
                     events: "custom.events".to_string(),
                 }),
             }],
@@ -265,7 +246,6 @@ async fn list_sessions_maps_session_metadata() {
     assert_eq!(
         sessions[0].topics(),
         &SessionTopics {
-            results: Some("custom.results".to_string()),
             events: Some("custom.events".to_string()),
         }
     );
@@ -590,10 +570,8 @@ async fn deploy_sends_workflow_and_maps_session() {
         ws_port: 8000,
         ctrl_port: 8001,
     };
-    let results_topic = "perception.sessions.session-123.results".to_string();
     let events_topic = "perception.sessions.session-123.events".to_string();
     let expected_topics = SessionTopics {
-        results: Some(results_topic.clone()),
         events: Some(events_topic.clone()),
     };
     server.set_deployment_response(accepted_deployment_response(ProtoPerceptionSession {
@@ -612,7 +590,6 @@ async fn deploy_sends_workflow_and_maps_session() {
             ctrl_port: 8001,
         }),
         topics: Some(ProtoSessionTopics {
-            results: results_topic,
             events: events_topic,
         }),
     }));

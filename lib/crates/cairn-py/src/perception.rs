@@ -299,8 +299,6 @@ impl From<RustDebugPorts> for PyDebugPorts {
 )]
 #[derive(Clone)]
 pub struct PySessionTopics {
-    /// Topic carrying inference results, when allocated.
-    results: Option<String>,
     /// Topic carrying session lifecycle events, when allocated.
     /// This is `None` when the workflow was created with
     /// `output_events=False`. Check that it is not `None` before passing it to
@@ -311,7 +309,6 @@ pub struct PySessionTopics {
 impl From<RustSessionTopics> for PySessionTopics {
     fn from(topics: RustSessionTopics) -> Self {
         Self {
-            results: topics.results,
             events: topics.events,
         }
     }

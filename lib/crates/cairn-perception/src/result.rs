@@ -24,7 +24,7 @@ pub use crate::model_result_types::{
     TrackingTimeSource,
 };
 
-/// A decoded result from a Perception session's results topic.
+/// A decoded OPK result returned by a Perception session.
 #[derive(Debug)]
 pub struct PerceptionResult {
     entries: Vec<PerceptionPayload>,

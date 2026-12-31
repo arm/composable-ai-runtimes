@@ -9,12 +9,12 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from perception_service._proto.messaging.v1.messaging_pb2 import CairnEvent
+from perception_service.messaging.event_publisher import RedisEventPublisher
 from perception_service.messaging.lifecycle import (
     LifecyclePublisher,
     SessionState,
     StageState,
 )
-from perception_service.messaging.result_publisher import RedisEventPublisher
 
 pytestmark = pytest.mark.unit
 
